@@ -12,9 +12,11 @@ client = TestClient(app)
 
 def test_underwrite_application_success(monkeypatch):
     # Override the exact role dependency registered by FastAPI.
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/underwrite"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/underwrite"
     )
     role_dependency = route.dependant.dependencies[0].call
 
@@ -111,9 +113,11 @@ def test_underwrite_application_success(monkeypatch):
 
 
 def test_underwrite_application_not_found(monkeypatch):
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/underwrite"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/underwrite"
     )
     role_dependency = route.dependant.dependencies[0].call
 
@@ -191,9 +195,11 @@ def test_borrower_cannot_underwrite(monkeypatch):
 
 def test_underwrite_returns_503_when_ai_unavailable(monkeypatch):
     # Override the exact role dependency registered by FastAPI.
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/underwrite"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/underwrite"
     )
     role_dependency = route.dependant.dependencies[0].call
 
@@ -273,9 +279,11 @@ def test_underwrite_returns_503_when_ai_unavailable(monkeypatch):
 
 def test_underwrite_returns_502_when_ai_returns_error(monkeypatch):
     # Override the exact role dependency registered by FastAPI.
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/underwrite"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/underwrite"
     )
     role_dependency = route.dependant.dependencies[0].call
 
@@ -361,9 +369,11 @@ def test_underwrite_returns_502_when_ai_returns_error(monkeypatch):
 
 def test_underwrite_requires_valuation(monkeypatch):
     # Simulate an authenticated underwriter.
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/underwrite"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/underwrite"
     )
     role_dependency = route.dependant.dependencies[0].call
 
