@@ -22,10 +22,12 @@ def clear_overrides():
 
 def override_underwriter():
     """Authenticate requests as an underwriter."""
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         route
         for route in app.routes
-        if route.path == "/applications/{application_id}/ai-decision"
+        if getattr(route, "path", None)
+        == "/applications/{application_id}/ai-decision"
     )
 
     role_dependency = route.dependant.dependencies[0].call

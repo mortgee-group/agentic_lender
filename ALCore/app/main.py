@@ -12,6 +12,7 @@ from app.tokenization import (
     tokenize_approved_application,
     get_existing_tokenization,
 )
+from app.routers.messaging import router as messaging_router
 from app.applications import (
     create_application,
     get_application,
@@ -49,6 +50,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["*"],
 )
+
+
+# Register application-related messaging endpoints.
+app.include_router(messaging_router)
 
 
 @app.get("/health")

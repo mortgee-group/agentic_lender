@@ -1,7 +1,13 @@
 from datetime import datetime
 from enum import Enum
 from typing import Literal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ConfigDict,
+    field_validator,
+    model_validator,
+)
 # Predefined mortgage product interest rate: 400 basis points = 4.00% APR.
 MORTGAGE_APR_BASIS_POINTS = 400
 
@@ -150,11 +156,15 @@ class UnderwriterDecisionRequest(BaseModel):
 
 
 class TokenizationStatus(str, Enum):
+    """Tracks the blockchain tokenization state of an approved mortgage."""
+
     PENDING = "PENDING"
     COMPLETED = "COMPLETED"
 
 
 class TokenizationResponse(BaseModel):
+    """Blockchain tokenization details for an authorised application."""
+
     applicationId: str
     status: TokenizationStatus
 
@@ -166,3 +176,111 @@ class TokenizationResponse(BaseModel):
 
     createdAt: datetime | None = None
     completedAt: datetime | None = None
+
+
+class ConversationType(str, Enum):
+    """Identifies the staff member involved in a mortgage conversation."""
+
+    BROKER = "BROKER"
+    UNDERWRITER = "UNDERWRITER"
+
+
+class ContactResponse(BaseModel):
+    """A user available for application-related messaging."""
+
+    uid: str
+    displayName: str
+    role: UserRole
+    conversationType: ConversationType
+
+
+class ApplicationContactsResponse(BaseModel):
+    """Available messaging contacts for a mortgage application."""
+
+    applicationId: str
+    contacts: list[ContactResponse] = Field(default_factory=list)
+
+
+class ConversationCreate(BaseModel):
+    """
+    Request to start a conversation.
+
+    AL-Core determines the participants from the mortgage application.
+    Clients cannot supply arbitrary participant IDs.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    conversationType: ConversationType
+
+
+class ConversationResponse(BaseModel):
+    """Metadata returned to authorised conversation participants."""
+
+    conversationId: str
+    applicationId: str
+    conversationType: ConversationType
+    participantIds: list[str]
+
+    createdAt: datetime
+    updatedAt: datetime
+
+    # Store a preview to avoid retrieving every message for the inbox.
+    lastMessage: str | None = None
+    lastMessageSenderId: str | None = None
+    lastMessageAt: datetime | None = None
+
+
+class ConversationListResponse(BaseModel):
+    """Conversations accessible to the authenticated user."""
+
+    conversations: list[ConversationResponse] = Field(
+        default_factory=list
+    )
+
+
+class MessageCreate(BaseModel):
+    """
+    Request to send a message.
+
+    Sender identity and timestamps are assigned by AL-Core.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        """Reject messages containing only whitespace."""
+
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Message cannot be empty")
+
+        return value
+
+
+class MessageResponse(BaseModel):
+    """A persisted conversation message."""
+
+    messageId: str
+    conversationId: str
+    senderId: str
+    message: str
+    createdAt: datetime
+
+
+class MessageListResponse(BaseModel):
+    """A paginated page of conversation messages."""
+
+    conversationId: str
+
+    messages: list[MessageResponse] = Field(
+        default_factory=list
+    )
+
+    # Cursor identifying the starting point for the next page.
+    nextCursor: str | None = None

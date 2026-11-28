@@ -19,9 +19,11 @@ def test_assess_application_success(monkeypatch):
     }
 
     # Mock broker permissions
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/assess"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/assess"
     )
 
     role_dependency = route.dependant.dependencies[0].call
@@ -127,9 +129,11 @@ def test_assess_returns_503_when_ai_unavailable(monkeypatch):
         AsyncMock(side_effect=httpx.ConnectError("Connection refused")),
     )
 
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/assess"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/assess"
     )
     role_dependency = route.dependant.dependencies[0].call
 
@@ -180,9 +184,11 @@ def test_assess_returns_502_when_ai_returns_error(monkeypatch):
         ),
     )
 
+    # Skip routing objects that do not expose a direct endpoint path.
     route = next(
         r for r in app.routes
-        if r.path == "/applications/{application_id}/assess"
+        if getattr(r, "path", None)
+        == "/applications/{application_id}/assess"
     )
     role_dependency = route.dependant.dependencies[0].call
 
