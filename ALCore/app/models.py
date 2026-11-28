@@ -155,6 +155,29 @@ class UnderwriterDecisionRequest(BaseModel):
         return self
 
 
+class TokenizationStatus(str, Enum):
+    """Tracks the blockchain tokenization state of an approved mortgage."""
+
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+
+
+class TokenizationResponse(BaseModel):
+    """Blockchain tokenization details for an authorised application."""
+
+    applicationId: str
+    status: TokenizationStatus
+
+    tokenId: int | None = Field(default=None, ge=0)
+    transactionHash: str | None = None
+    contractAddress: str | None = None
+    chainId: int | None = Field(default=None, gt=0)
+    auditHash: str | None = None
+
+    createdAt: datetime | None = None
+    completedAt: datetime | None = None
+
+
 class ConversationType(str, Enum):
     """Identifies the staff member involved in a mortgage conversation."""
 
