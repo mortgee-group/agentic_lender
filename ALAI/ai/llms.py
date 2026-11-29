@@ -22,8 +22,6 @@ def get_cloud_llm_gemini():
         timeout=120,
     )
 
-
-
 def get_local_llm():
     return LLM(
         model="ollama/llama3.2:latest",
