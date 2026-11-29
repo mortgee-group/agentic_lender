@@ -5,6 +5,7 @@ from ai import ALCrew
 
 @pytest.mark.timeout(240)
 @pytest.mark.slow
+@pytest.mark.live_provider
 def test_crew_runs_end_to_end(crew_inputs):
     crew = ALCrew().crew()
     result = crew.kickoff(inputs=crew_inputs)

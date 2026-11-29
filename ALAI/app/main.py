@@ -11,6 +11,7 @@ import httpx
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from config import RF_MODEL_PATH, KNN_MODEL_PATH
@@ -23,6 +24,16 @@ knn_model = joblib.load(KNN_MODEL_PATH)
 rf_model = joblib.load(RF_MODEL_PATH)
 
 app = FastAPI(title="AL-AI Engine API")
+
+_alweb_origin = os.getenv("ALWEB_ORIGIN", "").strip()
+if _alweb_origin:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[_alweb_origin],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+        allow_credentials=False,
+    )
 
 # Thread pool for blocking CrewAI deliberation
 _crew_executor = ThreadPoolExecutor(max_workers=4)
@@ -345,20 +356,11 @@ async def underwrite(request: UnderwriteRequest):
 # ============================================================
 @app.get("/api/v1/health")
 async def ai_health():
-    """Check Ollama reachability and cloud API key presence."""
-    ollama_ok = False
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.get("http://localhost:11434/api/tags", timeout=3.0)
-            ollama_ok = resp.status_code == 200
-    except Exception:
-        pass
-
+    """Check service status and cloud API key presence."""
     return {
-        "ollama_reachable": ollama_ok,
-    
-       # "gemini_key_set": bool(os.getenv("GEMINI_API_KEY")),
+        "status": "ok",
         "groq_key_set": bool(os.getenv("GROQ_API_KEY")),
+        "ollama_reachable": False,
     }
 
 

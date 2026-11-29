@@ -17,9 +17,10 @@ def test_ai_health_structure(client):
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
     body = resp.json()
-    assert "ollama_reachable" in body
+    assert body["status"] == "ok"
+    assert body["ollama_reachable"] is False
     assert "groq_key_set" in body
-    #assert "gemini_key_set" in body
+    assert isinstance(body["groq_key_set"], bool)
 
 
 def test_underwrite_rejects_bad_input(client):

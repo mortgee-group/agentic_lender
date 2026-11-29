@@ -18,7 +18,7 @@
 | Repository | `mortgee-group/agentic_lender` | Monorepo containing `ALAI/`, `ALCore/`, `ALWeb/`, `ALMobile/` |
 | Target Environment | `staging` | GitHub environment restricted to `refs/heads/main` |
 | Dedicated Cloud Run Service | `alai-staging` | Must remain distinct from existing staging backend services |
-| Last Updated (UTC) | `2026-11-29T16:29:30Z` | Update on each infrastructure, model, or release change |
+| Last Updated (UTC) | `2026-11-29T16:49:00Z` | Update on each infrastructure, model, or release change |
 | Updated By | `Dim4ks-git` | Maintainer handle |
 | Current Active Model Tag | `models-v1` | Format: `models-v<N>` (published in `M01`; lock file in `M02`) |
 | Current Active Cloud Run Revision | `TBD` | From `D04b` summary |
@@ -194,14 +194,14 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | `ALAI/requirements.txt` | `S02` | Modify (if needed) | Pin resolved `scipy` (`scipy==1.17.1`) and verify Python 3.12 resolution | `DONE` |
 | `ALAI/model-release.json` | `M02` | Create | Pinned `tag`, `knn_sha256`, `rf_sha256` lock file | `DONE` |
 | `ALAI/ci/fetch-models.sh` | `M03` | Create | Download & SHA-256 verify pinned models before Python imports | `DONE` |
-| `ALAI/ai/crew.py` | `A01`, `A05` | Modify | All 4 agents on `get_cloud_llm_groq()`; remove duplicate `@agent`; `output_pydantic=ValuationOutput` | `PENDING` |
-| `ALAI/app/main.py` | `A02`, `A03`, `A05` | Modify | Offline `ai_health`, `ALWEB_ORIGIN` CORS middleware, typed/fenced `ValuationOutput` parsing | `PENDING` |
+| `ALAI/ai/crew.py` | `A01`, `A05` | Modify | All 4 agents on `get_cloud_llm_groq()`; remove duplicate `@agent`; `output_pydantic=ValuationOutput` | `IN PROGRESS (A01 DONE, A05 PENDING)` |
+| `ALAI/app/main.py` | `A02`, `A03`, `A05` | Modify | Offline `ai_health`, `ALWEB_ORIGIN` CORS middleware, typed/fenced `ValuationOutput` parsing | `IN PROGRESS (A02, A03 DONE; A05 PENDING)` |
 | `ALAI/pytest.ini` | `A04` | Modify | Register `live_provider` marker | `PENDING` |
 | `ALAI/tests/test_llms.py` | `A04` | Modify | Apply `pytestmark = pytest.mark.live_provider` | `PENDING` |
 | `ALAI/tests/test_crew_smoke.py` | `A04` | Modify | Add `@pytest.mark.live_provider` to live crew test | `PENDING` |
-| `ALAI/tests/test_ai_endpoints.py` | `A02`, `A05` | Modify | Assert offline health fields; test raw, fenced, typed & invalid valuation outputs | `PENDING` |
-| `ALAI/tests/test_ml_endpoints.py` | `A02` | Modify | Assert offline health response contract | `PENDING` |
-| `ALAI/tests/test_cors.py` | `A03` | Create | Verify `OPTIONS /api/v1/ml/predict/rf` for allowed & disallowed origins | `PENDING` |
+| `ALAI/tests/test_ai_endpoints.py` | `A02`, `A05` | Modify | Assert offline health fields; test raw, fenced, typed & invalid valuation outputs | `IN PROGRESS (A02 DONE, A05 PENDING)` |
+| `ALAI/tests/test_ml_endpoints.py` | `A02` | Modify | Assert offline health response contract | `DONE` |
+| `ALAI/tests/test_cors.py` | `A03` | Create | Verify `OPTIONS /api/v1/ml/predict/rf` for allowed & disallowed origins | `DONE` |
 | `ALAI/ci/package-api.sh` | `P01` | Create | Allowlisted `git archive` export + `tarfile` inspection (`api.tar.gz`) | `PENDING` |
 | `ALAI/Dockerfile` | `P02` | Create | Runtime container (`python:3.12-slim-bookworm`, Uvicorn on `${PORT:-8080}`) | `PENDING` |
 | `ALAI/ci/smoke-ml.py` | `P03` | Create | Stdlib HTTP smoke check: `/api/v1/health`, KNN, and RF predictions | `PENDING` |
@@ -285,9 +285,9 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | Models | `M01` | Train locally & publish `models-v1` GitHub Release | `S02` | `Agent / Dim4ks-git` | `PASS` | Published [`models-v1`](https://github.com/mortgee-group/agentic_lender/releases/tag/models-v1) (`--latest=false`, target `e81bc150ed9184019a8efec5c0e9893fe3c1deb8`); 13 ML & valuation tests passed; KNN/RF SHA-256 & sizes verified |
 | Models | `M02` | Pin tag & SHA-256 hashes in `ALAI/model-release.json` | `M01` | `Agent` | `PASS` | `ALAI/model-release.json` created with `models-v1` and verified local KNN/RF SHA-256 hashes (`python -m json.tool` & `sha256sum` match) |
 | Models | `M03` | Add `ALAI/ci/fetch-models.sh` with SHA-256 verification | `M02` | `Agent` | `PASS` | `ALAI/ci/fetch-models.sh` created & verified against `models-v1` release; tampered `rf_sha256` fails nonzero and leaves `DEST` absent |
-| Serving | `A01` | Route all 4 crew agents to Groq; fix duplicate `@agent` | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
-| Serving | `A02` | Fast offline `ai_health` without localhost Ollama probe | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
-| Serving | `A03` | Configure `ALWEB_ORIGIN` CORS middleware & `test_cors.py` | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
+| Serving | `A01` | Route all 4 crew agents to Groq; fix duplicate `@agent` | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/ai/crew.py` updated: all 4 agents call `get_cloud_llm_groq()`, unused `get_local_llm` import & duplicate `@agent` removed; `py_compile` & AST check passed |
+| Serving | `A02` | Fast offline `ai_health` without localhost Ollama probe | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/app/main.py` updated to return `{"status":"ok","groq_key_set":bool(os.getenv("GROQ_API_KEY")),"ollama_reachable":False}`; health tests in `test_ai_endpoints.py` & `test_ml_endpoints.py` passed (`2 passed`) |
+| Serving | `A03` | Configure `ALWEB_ORIGIN` CORS middleware & `test_cors.py` | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/app/main.py` configures `CORSMiddleware` when `ALWEB_ORIGIN` is nonempty; `ALAI/tests/test_cors.py` passed (`2 passed`) |
 | Serving | `A04` | Register `live_provider` marker for deterministic CI pytest | None | `TBD` | `NOT RUN` | `TBD` |
 | Serving | `A05` | Typed/fenced `ValuationOutput` parsing & tests | `A01`, `M03` (for tests) | `Agent` | `PASS` | `python -m pytest -q tests/test_ai_endpoints.py` (8 passed). Typed output takes precedence over raw text. Plain and fenced JSON produce the expected valuation. Invalid text and mismatched fences return HTTP 422. Local model hashes matched `models-v1`. |
 | Packaging | `P01` | Allowlisted `ALAI/ci/package-api.sh` | `P02` (for final check) | `TBD` | `NOT RUN` | `TBD` |
