@@ -18,7 +18,7 @@
 | Repository | `mortgee-group/agentic_lender` | Monorepo containing `ALAI/`, `ALCore/`, `ALWeb/`, `ALMobile/` |
 | Target Environment | `staging` | GitHub environment restricted to `refs/heads/main` |
 | Dedicated Cloud Run Service | `alai-staging` | Must remain distinct from existing staging backend services |
-| Last Updated (UTC) | `2026-11-29T18:40:00Z` | Update on each infrastructure, model, or release change |
+| Last Updated (UTC) | `2026-11-29T22:25:00Z` | Update on each infrastructure, model, or release change |
 | Updated By | `Dim4ks-git` | Maintainer handle |
 | Current Active Model Tag | `models-v1` | Format: `models-v<N>` (published in `M01`; lock file in `M02`) |
 | Current Active Cloud Run Revision | `TBD` | From `D04b` summary |
@@ -33,63 +33,63 @@
 
 | Resource | Variable / Identifier | Value | Status (`CONFIRMED` / `MISSING`) | Notes |
 |---|---|---|---|---|
-| GCP Project ID | `ALAI_GCP_PROJECT_ID` | `MISSING` | `MISSING` | Confirm project billing is linked to team credits |
-| Billing / Credit Account | — | `MISSING` | `MISSING` | Budget notification configured separately |
-| GCP Region | `ALAI_GCP_REGION` | `MISSING` | `MISSING` | Must match Artifact Registry repo and Cloud Run service |
-| Artifact Registry Repo (Docker) | `ALAI_ARTIFACT_REPOSITORY` | `MISSING` | `MISSING` | Docker-format repository in `ALAI_GCP_REGION` |
-| Existing Staging Backend #1 (`ALCore`) | — | `MISSING` | `MISSING` | Record exact Cloud Run service name & region for `I01` |
-| Existing Staging Backend #2 | — | `MISSING` | `MISSING` | Confirm `alai-staging` does not collide with or replace it |
-| New Dedicated ALAI Service | `ALAI_CLOUD_RUN_SERVICE` | `alai-staging` | `MISSING` | Dedicated public staging service |
-| Exact `ALWeb` Staging Origin | `ALAI_WEB_ORIGIN` | `MISSING` | `MISSING` | Exact `https://host[:port]` from running page (no trailing slash/path) |
-| Workload Identity Provider | `ALAI_WORKLOAD_IDENTITY_PROVIDER` | `MISSING` | `MISSING` | Full `projects/<NUMBER>/locations/global/workloadIdentityPools/.../providers/...` |
-| Deploy Service Account | `ALAI_DEPLOY_SERVICE_ACCOUNT` | `MISSING` | `MISSING` | Dedicated SA for GitHub OIDC deployment |
-| Runtime Service Account | `ALAI_RUNTIME_SERVICE_ACCOUNT` | `MISSING` | `MISSING` | Separate SA attached to `alai-staging` revisions |
+| GCP Project ID | `ALAI_GCP_PROJECT_ID` | `agentic-lender-8ad70` | `CONFIRMED` | Project number `525895646792` (`ACTIVE`); matches repo variable `GCP_PROJECT_ID` |
+| Billing / Credit Account | — | `billingAccounts/01F726-D28B08-FE34F7` (`billingEnabled: true`) | `CONFIRMED` | Project billing linkage confirmed via `gcloud billing projects describe`; account-level credit balance & budget notification require billing-account admin verification |
+| GCP Region | `ALAI_GCP_REGION` | `europe-west2` | `CONFIRMED` | Matches deployed Cloud Run service and regional Artifact Registry repository |
+| Artifact Registry Repo (Docker) | `ALAI_ARTIFACT_REPOSITORY` | `cloud-run-source-deploy` | `CONFIRMED` | Existing `DOCKER` (`STANDARD_REPOSITORY`) repo at `projects/agentic-lender-8ad70/locations/europe-west2/repositories/cloud-run-source-deploy` reused in `G02` (`roles/artifactregistry.writer` bound to `alai-deploy@...`) |
+| Existing Staging Backend #1 (`ALCore`) | — | `agentic-lender` (Cloud Run, `europe-west2`) | `CONFIRMED` | Active revision `agentic-lender-00043-qk8`, runtime SA `al-core-runtime@agentic-lender-8ad70.iam.gserviceaccount.com`, URL `https://agentic-lender-525895646792.europe-west2.run.app` (`https://agentic-lender-5xxfb4sg7q-nw.a.run.app`); `AI_SERVICE_URL` env var not yet configured on service (for `I01`) |
+| Existing Staging Backend #2 (`WAHA`) | — | `waha-vm` (Compute Engine VM, `europe-west1-b`) | `CONFIRMED` | `e2-medium` (`RUNNING`, external IP `34.79.104.66`, network `waha-net`). Only 1 Cloud Run service (`agentic-lender`) currently exists in `agentic-lender-8ad70`; `alai-staging` will not collide with or replace either existing backend |
+| New Dedicated ALAI Service | `ALAI_CLOUD_RUN_SERVICE` | `alai-staging` | `MISSING` | Confirmed distinct from `agentic-lender` and `waha-vm`; not yet created in Cloud Run (bootstrapped by `D02b` after `G02`) |
+| Exact `ALWeb` Staging Origin | `ALAI_WEB_ORIGIN` | `https://agentic-lender-8ad70.web.app` | `CONFIRMED` | Maintainer-selected Firebase Hosting origin for `agentic-lender-8ad70` (`ALAI_WEB_ORIGIN` set in GitHub `staging` environment in `G02`; publish `ALWeb` release before `I02` browser acceptance check) |
+| Workload Identity Provider | `ALAI_WORKLOAD_IDENTITY_PROVIDER` | `projects/525895646792/locations/global/workloadIdentityPools/github-dev/providers/github-actions` | `CONFIRMED` | `ACTIVE` OIDC provider (`https://token.actions.githubusercontent.com`); attribute condition enforces `assertion.repository == 'mortgee-group/agentic_lender' && assertion.ref == 'refs/heads/main'` |
+| Deploy Service Account | `ALAI_DEPLOY_SERVICE_ACCOUNT` | `alai-deploy@agentic-lender-8ad70.iam.gserviceaccount.com` | `CONFIRMED` | Provisioned and bound in `G02` (`roles/artifactregistry.writer` on `cloud-run-source-deploy`, `roles/run.admin` on project, `roles/iam.serviceAccountUser` on `alai-runtime@...`, `roles/iam.workloadIdentityUser` for `mortgee-group/agentic_lender` via `github-dev` WIF pool) |
+| Runtime Service Account | `ALAI_RUNTIME_SERVICE_ACCOUNT` | `alai-runtime@agentic-lender-8ad70.iam.gserviceaccount.com` | `CONFIRMED` | Provisioned and bound in `G02` (distinct from `al-core-runtime@...`; granted `roles/secretmanager.secretAccessor` on `alai-groq-key` only) |
 
 ### 2.2 Required GCP APIs (G02)
 
 | API | Purpose | Enabled (`YES` / `NO` / `TBD`) |
 |---|---|---|
-| `run.googleapis.com` | Cloud Run service deployment and traffic management | `TBD` |
-| `artifactregistry.googleapis.com` | Docker image storage and digest resolution | `TBD` |
-| `secretmanager.googleapis.com` | Server-side `GROQ_API_KEY` injection | `TBD` |
-| `iamcredentials.googleapis.com` | OIDC token exchange / SA impersonation | `TBD` |
-| `sts.googleapis.com` | Security Token Service for WIF | `TBD` |
-| `iam.googleapis.com` | Service account & IAM policy administration | `TBD` |
+| `run.googleapis.com` | Cloud Run service deployment and traffic management | `YES` |
+| `artifactregistry.googleapis.com` | Docker image storage and digest resolution | `YES` |
+| `secretmanager.googleapis.com` | Server-side `GROQ_API_KEY` injection | `YES` |
+| `iamcredentials.googleapis.com` | OIDC token exchange / SA impersonation | `YES` |
+| `sts.googleapis.com` | Security Token Service for WIF | `YES` |
+| `iam.googleapis.com` | Service account & IAM policy administration | `YES` |
 
 ### 2.3 IAM Bindings & Secret Manager Metadata (G02 — Non-Secret Only)
 
 | Principal / Resource | Role / Setting | Target Scope | Verified (`YES` / `NO`) |
 |---|---|---|---|
-| Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `roles/artifactregistry.writer` | Destination Artifact Registry repo | `NO` |
-| Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `roles/run.admin` | Staging project (scope to `alai-staging` post-bootstrap where supported) | `NO` |
-| Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `roles/iam.serviceAccountUser` | Runtime SA (`ALAI_RUNTIME_SERVICE_ACCOUNT`) | `NO` |
-| GitHub OIDC `principalSet` (`mortgee-group/agentic_lender`, `refs/heads/main`) | `roles/iam.workloadIdentityUser` | Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `NO` |
-| Runtime SA (`ALAI_RUNTIME_SERVICE_ACCOUNT`) | `roles/secretmanager.secretAccessor` | Single secret `alai-groq-key` | `NO` |
-| Cloud Run Service Agent | Same-project image-puller permissions | Intact on Artifact Registry repo | `NO` |
+| Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `roles/artifactregistry.writer` | Destination Artifact Registry repo (`cloud-run-source-deploy` in `europe-west2`) | `YES` |
+| Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `roles/run.admin` | Staging project `agentic-lender-8ad70` (scope to `alai-staging` post-bootstrap where supported) | `YES` |
+| Deploy SA (`ALAI_DEPLOY_SERVICE_ACCOUNT`) | `roles/iam.serviceAccountUser` | Runtime SA (`alai-runtime@agentic-lender-8ad70.iam.gserviceaccount.com`) | `YES` |
+| GitHub OIDC `principalSet` (`mortgee-group/agentic_lender`, `refs/heads/main`) | `roles/iam.workloadIdentityUser` | Deploy SA (`alai-deploy@agentic-lender-8ad70.iam.gserviceaccount.com`) | `YES` |
+| Runtime SA (`ALAI_RUNTIME_SERVICE_ACCOUNT`) | `roles/secretmanager.secretAccessor` | Single secret `alai-groq-key` | `YES` |
+| Cloud Run Service Agent | Same-project image-puller permissions | Intact on Artifact Registry repo (`service-525895646792@serverless-robot-prod.iam.gserviceaccount.com` holds `roles/run.serviceAgent`) | `YES` |
 
 | Secret / Provider Metadata | Value | Notes |
 |---|---|---|
-| Secret Manager Secret Name | `alai-groq-key` | Mounted into Cloud Run as env var `GROQ_API_KEY` |
-| Active Numeric Secret Version (`ALAI_GROQ_SECRET_VERSION`) | `MISSING` | Integer only (e.g., `1`); preserve versions needed by rollback revisions |
-| Groq Model | `openai/gpt-oss-120b` | Accessed via `groq/openai/gpt-oss-120b` for all 4 CrewAI agents |
-| Groq Quota & Spend Limits Verified | `TBD` | GCP credits do **not** cover Groq usage |
-| GCP Budget Notification Configured | `TBD` | Configured on staging project |
+| Secret Manager Secret Name | `alai-groq-key` | Created in `G02` (`projects/525895646792/secrets/alai-groq-key`, automatic replication); mounted as `GROQ_API_KEY` |
+| Active Numeric Secret Version (`ALAI_GROQ_SECRET_VERSION`) | `1` | Enabled (`2026-11-29T21:07:42Z`); preserve versions needed by rollback revisions |
+| Groq Model | `openai/gpt-oss-120b` | Verified `active: True` via Groq models & chat completions API in `G02` (accessed via `groq/openai/gpt-oss-120b` for all 4 CrewAI agents) |
+| Groq Quota & Spend Limits Verified | `YES` | Verified via Groq API rate-limit headers (`x-ratelimit-limit-requests: 1000`, `x-ratelimit-limit-tokens: 8000`); GCP credits do **not** cover Groq usage |
+| GCP Budget Notification Configured | `Manual billing-account admin action` | Billing account `01F726-D28B08-FE34F7` is linked (`billingEnabled: true`); configure budget alerts in GCP Billing Console |
 
 ### 2.4 GitHub `staging` Environment Variables (G02)
 
-> GitHub environment `staging` must be restricted to branch `main`. All 9 variables are non-secret configuration values; CI holds **no** SA JSON keys and **no** Groq API key.
+> GitHub environment `staging` (`id: 28950086126`) created and restricted to branch `main` (`custom_branch_policies: true`, branch policy `main` `id: 68781877`) in `G02`. All 9 variables are non-secret configuration values; CI holds **no** SA JSON keys and **no** Groq API key.
 
 | # | GitHub Variable Name | Workflow Env Mapping | Required Format / Constraint | Value | Configured (`YES` / `NO`) |
 |---|---|---|---|---|---|
-| 1 | `ALAI_GCP_PROJECT_ID` | `PROJECT` | Non-empty GCP project ID | `MISSING` | `NO` |
-| 2 | `ALAI_GCP_REGION` | `REGION` | Non-empty GCP region | `MISSING` | `NO` |
-| 3 | `ALAI_ARTIFACT_REPOSITORY` | `REPO` | Docker-format Artifact Registry repo name | `MISSING` | `NO` |
-| 4 | `ALAI_CLOUD_RUN_SERVICE` | `SERVICE` | Must equal `alai-staging` | `alai-staging` | `NO` |
-| 5 | `ALAI_WORKLOAD_IDENTITY_PROVIDER` | — | Full `projects/<NUMBER>/...` provider resource name | `MISSING` | `NO` |
-| 6 | `ALAI_DEPLOY_SERVICE_ACCOUNT` | — | Deploy SA email | `MISSING` | `NO` |
-| 7 | `ALAI_RUNTIME_SERVICE_ACCOUNT` | `RUNTIME_SA` | Runtime SA email | `MISSING` | `NO` |
-| 8 | `ALAI_GROQ_SECRET_VERSION` | `GROQ_VERSION` | Positive integer (Secret Manager version) | `MISSING` | `NO` |
-| 9 | `ALAI_WEB_ORIGIN` | `WEB_ORIGIN` | Exact `https://...` origin (no path, credentials, query, fragment, trailing slash, or wildcard) | `MISSING` | `NO` |
+| 1 | `ALAI_GCP_PROJECT_ID` | `PROJECT` | Non-empty GCP project ID | `agentic-lender-8ad70` | `YES` |
+| 2 | `ALAI_GCP_REGION` | `REGION` | Non-empty GCP region | `europe-west2` | `YES` |
+| 3 | `ALAI_ARTIFACT_REPOSITORY` | `REPO` | Docker-format Artifact Registry repo name | `cloud-run-source-deploy` | `YES` |
+| 4 | `ALAI_CLOUD_RUN_SERVICE` | `SERVICE` | Must equal `alai-staging` | `alai-staging` | `YES` |
+| 5 | `ALAI_WORKLOAD_IDENTITY_PROVIDER` | — | Full `projects/<NUMBER>/...` provider resource name | `projects/525895646792/locations/global/workloadIdentityPools/github-dev/providers/github-actions` | `YES` |
+| 6 | `ALAI_DEPLOY_SERVICE_ACCOUNT` | — | Deploy SA email | `alai-deploy@agentic-lender-8ad70.iam.gserviceaccount.com` | `YES` |
+| 7 | `ALAI_RUNTIME_SERVICE_ACCOUNT` | `RUNTIME_SA` | Runtime SA email | `alai-runtime@agentic-lender-8ad70.iam.gserviceaccount.com` | `YES` |
+| 8 | `ALAI_GROQ_SECRET_VERSION` | `GROQ_VERSION` | Positive integer (Secret Manager version) | `1` | `YES` |
+| 9 | `ALAI_WEB_ORIGIN` | `WEB_ORIGIN` | Exact `https://...` origin (no path, credentials, query, fragment, trailing slash, or wildcard) | `https://agentic-lender-8ad70.web.app` | `YES` |
 
 <details>
 <summary>Read-only G01 / G02 verification commands (click to expand)</summary>
@@ -194,12 +194,12 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | `ALAI/requirements.txt` | `S02` | Modify (if needed) | Pin resolved `scipy` (`scipy==1.17.1`) and verify Python 3.12 resolution | `DONE` |
 | `ALAI/model-release.json` | `M02` | Create | Pinned `tag`, `knn_sha256`, `rf_sha256` lock file | `DONE` |
 | `ALAI/ci/fetch-models.sh` | `M03` | Create | Download & SHA-256 verify pinned models before Python imports | `DONE` |
-| `ALAI/ai/crew.py` | `A01`, `A05` | Modify | All 4 agents on `get_cloud_llm_groq()`; remove duplicate `@agent`; `output_pydantic=ValuationOutput` | `IN PROGRESS (A01 DONE, A05 PENDING)` |
-| `ALAI/app/main.py` | `A02`, `A03`, `A05` | Modify | Offline `ai_health`, `ALWEB_ORIGIN` CORS middleware, typed/fenced `ValuationOutput` parsing | `IN PROGRESS (A02, A03 DONE; A05 PENDING)` |
-| `ALAI/pytest.ini` | `A04` | Modify | Register `live_provider` marker | `PENDING` |
-| `ALAI/tests/test_llms.py` | `A04` | Modify | Apply `pytestmark = pytest.mark.live_provider` | `PENDING` |
-| `ALAI/tests/test_crew_smoke.py` | `A04` | Modify | Add `@pytest.mark.live_provider` to live crew test | `PENDING` |
-| `ALAI/tests/test_ai_endpoints.py` | `A02`, `A05` | Modify | Assert offline health fields; test raw, fenced, typed & invalid valuation outputs | `IN PROGRESS (A02 DONE, A05 PENDING)` |
+| `ALAI/ai/crew.py` | `A01`, `A05` | Modify | All 4 agents on `get_cloud_llm_groq()`; remove duplicate `@agent`; `output_pydantic=ValuationOutput` | `DONE` |
+| `ALAI/app/main.py` | `A02`, `A03`, `A05` | Modify | Offline `ai_health`, `ALWEB_ORIGIN` CORS middleware, typed/fenced `ValuationOutput` parsing | `DONE` |
+| `ALAI/pytest.ini` | `A04` | Modify | Register `live_provider` marker | `DONE` |
+| `ALAI/tests/test_llms.py` | `A04` | Modify | Apply `pytestmark = pytest.mark.live_provider` | `DONE` |
+| `ALAI/tests/test_crew_smoke.py` | `A04` | Modify | Add `@pytest.mark.live_provider` to live crew test | `DONE` |
+| `ALAI/tests/test_ai_endpoints.py` | `A02`, `A05` | Modify | Assert offline health fields; test raw, fenced, typed & invalid valuation outputs | `DONE` |
 | `ALAI/tests/test_ml_endpoints.py` | `A02` | Modify | Assert offline health response contract | `DONE` |
 | `ALAI/tests/test_cors.py` | `A03` | Create | Verify `OPTIONS /api/v1/ml/predict/rf` for allowed & disallowed origins | `DONE` |
 | `ALAI/ci/package-api.sh` | `P01` | Create | Allowlisted `git archive` export + `tarfile` inspection (`api.tar.gz`) | `DONE` |
@@ -210,7 +210,7 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | `ALAI/ci/smoke-underwrite.py` | `D03` | Create | Single synthetic `POST /api/v1/ai/underwrite` (235s timeout, no retries) | `PENDING` |
 | `ALAI/ci/promote.sh` | `D04a` | Create | Re-verify `main` tip & image digest; route 100% traffic to candidate revision | `PENDING` |
 | `ALAI/ci/recover.sh` | `D04c` | Create | Restore verified previous revision / remove failed `candidate` tag on failure | `PENDING` |
-| `.github/workflows/alai.yml` | `C01`–`C05`, `D01`–`D04c` | Create / Modify | `ALAI staging` workflow (`scan` → `package` → `deploy` on `main`) | `PENDING` |
+| `.github/workflows/alai.yml` | `C01`–`C05`, `D01`–`D04c` | Create / Modify | `ALAI staging` workflow (`scan` → `package` → `deploy` on `main`) | `IN PROGRESS (C01, C02, C03 DONE)` |
 | `ALWeb/AL-Web-React-Dashboard/.env.example` | `I02` | Modify | Add `VITE_ALAI_BASE_URL=` (keep `VITE_API_BASE_URL` for ALCore) | `PENDING` |
 | `ALMobile/app/build.gradle.kts` | `I03` | Modify | Expose debug BuildConfig `ALAI_BASE_URL` from Gradle property `alaiBaseUrl` | `PENDING` |
 | `ALMobile/app/src/androidTest/java/com/mortgee/al_mobile/AlaiStagingHealthTest.kt` | `I03` | Create | Device acceptance test calling `GET <ALAI_BASE_URL>api/v1/health` (120s timeout) | `PENDING` |
@@ -288,16 +288,16 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | Serving | `A01` | Route all 4 crew agents to Groq; fix duplicate `@agent` | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/ai/crew.py` updated: all 4 agents call `get_cloud_llm_groq()`, unused `get_local_llm` import & duplicate `@agent` removed; `py_compile` & AST check passed |
 | Serving | `A02` | Fast offline `ai_health` without localhost Ollama probe | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/app/main.py` updated to return `{"status":"ok","groq_key_set":bool(os.getenv("GROQ_API_KEY")),"ollama_reachable":False}`; health tests in `test_ai_endpoints.py` & `test_ml_endpoints.py` passed (`2 passed`) |
 | Serving | `A03` | Configure `ALWEB_ORIGIN` CORS middleware & `test_cors.py` | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/app/main.py` configures `CORSMiddleware` when `ALWEB_ORIGIN` is nonempty; `ALAI/tests/test_cors.py` passed (`2 passed`) |
-| Serving | `A04` | Register `live_provider` marker for deterministic CI pytest | None | `TBD` | `NOT RUN` | `TBD` |
+| Serving | `A04` | Register `live_provider` marker for deterministic CI pytest | None | `Agent` | `PASS` | `live_provider` marker registered in `ALAI/pytest.ini` and applied to `test_llms.py` & `test_crew_smoke.py` (`23 passed, 3 deselected` with `-m "not live_provider"`). |
 | Serving | `A05` | Typed/fenced `ValuationOutput` parsing & tests | `A01`, `M03` (for tests) | `Agent` | `PASS` | `python -m pytest -q tests/test_ai_endpoints.py` (8 passed). Typed output takes precedence over raw text. Plain and fenced JSON produce the expected valuation. Invalid text and mismatched fences return HTTP 422. Local model hashes matched `models-v1`. |
-| Packaging | `P01` | Allowlisted `ALAI/ci/package-api.sh` | `P02` (for final check) | `Agent` | `PASS` | `ALAI/ci/package-api.sh` created (`bash -n` clean). Verified in isolated Git commit with `ALAI/Dockerfile` (`tar -tzf` lists only allowlisted `app/`, `ai/`, `config.py`, `requirements.txt`, `Dockerfile`, `model-release.json`; rejects existing output path and dummy `ai/.env`). Final live branch export check awaits committed `ALAI/Dockerfile` (`P02`). |
+| Packaging | `P01` | Allowlisted `ALAI/ci/package-api.sh` | `P02` (for final check) | `Agent` | `PASS` | `ALAI/ci/package-api.sh` created (`bash -n` clean). Verified in isolated Git commit with `ALAI/Dockerfile` (`tar -tzf` lists only allowlisted `app/`, `ai/`, `config.py`, `requirements.txt`, `Dockerfile`, `model-release.json`; rejects existing output path and dummy `ai/.env`). Final live branch export check passed with committed `ALAI/Dockerfile` (`P02`). |
 | Packaging | `P02` | Runtime `ALAI/Dockerfile` (`${PORT:-8080}`) | None (models to boot) | `Agent` | `PASS` | `ALAI/Dockerfile` created (`python:3.12-slim-bookworm`, `USER 10001:10001`, `WORKDIR /opt/alai`, single Uvicorn process on `${PORT:-8080}`); assembled context built as `alai-port-test` with `models-v1` KNN/RF artifacts (`pip check` clean) and verified with `PORT=9090` (`GET http://127.0.0.1:9090/api/v1/health` → `HTTP/1.1 200 OK`, `{"status":"ok","groq_key_set":false,"ollama_reachable":false}`). |
 | Packaging | `P03` | Stdlib `ALAI/ci/smoke-ml.py` | None (running API to run) | `Agent` | `PASS` | `ALAI/ci/smoke-ml.py` created (`python -m py_compile` clean); verified against running `alai-port-test` container on `http://127.0.0.1:9090` (`health: PASS (status=ok)`, `knn: PASS (model=knn prediction=665584.83)`, `rf: PASS (model=rf prediction=509479.25)`). |
-| Cloud Setup | `G01` | Read-only GCP & caller inventory | None | `TBD` | `NOT RUN` | `TBD` |
-| Cloud Setup | `G02` | GCP APIs, IAM/WIF, Secret Manager, 9 GitHub vars | `G01` | `TBD` | `NOT RUN` | `TBD` |
-| CI/CD | `C01` | Workflow trigger + checksum-pinned Gitleaks `scan` job | `S01` | `TBD` | `NOT RUN` | `TBD` |
-| CI/CD | `C02` | `package` job: archive, fetch models, Docker build, offline pytest | `C01`, `S02`, `M03`, `A01`–`A05`, `P01`, `P02` | `TBD` | `NOT RUN` | `TBD` |
-| CI/CD | `C03` | Upload separate API & models artifacts (`api_id`, `models_id`) | `C02` | `TBD` | `NOT RUN` | `TBD` |
+| Cloud Setup | `G01` | Read-only GCP & caller inventory | None | `Agent / Dim4ks-git` | `PASS` | Read-only GCP & GitHub discovery completed: project `agentic-lender-8ad70` (`525895646792`, billing `billingAccounts/01F726-D28B08-FE34F7` enabled), region `europe-west2`, Docker repo `cloud-run-source-deploy`, existing backends `agentic-lender` (Cloud Run `ALCore`) & `waha-vm` (GCE `europe-west1-b`) confirmed distinct from `alai-staging`, WIF provider `projects/525895646792/locations/global/workloadIdentityPools/github-dev/providers/github-actions` confirmed; marked `ALAI_DEPLOY_SERVICE_ACCOUNT`, `ALAI_RUNTIME_SERVICE_ACCOUNT`, `ALAI_WEB_ORIGIN`, `secretmanager.googleapis.com` / `alai-groq-key`, and GitHub `staging` environment (`9` `ALAI_*` vars) as `MISSING` for `G02`. |
+| Cloud Setup | `G02` | GCP APIs, IAM/WIF, Secret Manager, 9 GitHub vars | `G01` | `Agent / Dim4ks-git` | `PASS` | Enabled all 6 GCP APIs (including `secretmanager.googleapis.com`); created `alai-deploy@agentic-lender-8ad70.iam.gserviceaccount.com` & `alai-runtime@agentic-lender-8ad70.iam.gserviceaccount.com`; bound `roles/artifactregistry.writer` on `cloud-run-source-deploy`, `roles/run.admin` on project, `roles/iam.serviceAccountUser` on runtime SA, and `roles/iam.workloadIdentityUser` for `mortgee-group/agentic_lender` (`refs/heads/main`); created `alai-groq-key` version `1` and bound `roles/secretmanager.secretAccessor` to runtime SA; verified Groq `openai/gpt-oss-120b` active & quota; created GitHub `staging` environment restricted to `main` with all 9 `ALAI_*` variables configured. |
+| CI/CD | `C01` | Workflow trigger + checksum-pinned Gitleaks `scan` job | `S01` | `Agent` | `PASS` | `.github/workflows/alai.yml` installed at monorepo root (`actionlint 1.7.7` clean; `gitleaks 8.30.1` `git` across ALAI commits and `dir` on `ALAI` + `.github/workflows/alai.yml` pass with 0 leaks). |
+| CI/CD | `C02` | `package` job: archive, fetch models, Docker build, offline pytest | `C01`, `S02`, `M03`, `A01`–`A05`, `P01`, `P02` | `Agent` | `PASS` | Added `package` job to `.github/workflows/alai.yml` (`ubuntu-24.04`, `needs: scan`, `timeout-minutes: 45`, `contents: read`, `actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803` with `persist-credentials: false`, `GH_TOKEN: ${{ github.token }}` on model fetch step only). Verified with `actionlint 1.7.7` (exit 0) and local end-to-end execution of `package-api.sh`, `fetch-models.sh` (`models-v1`), `docker build --platform linux/amd64`, and `docker run --rm --network none ... pytest -p no:cacheprovider -q -m "not live_provider" tests` (`23 passed, 3 deselected`). |
+| CI/CD | `C03` | Upload separate API & models artifacts (`api_id`, `models_id`) | `C02` | `Agent` | `PASS` | Added `package.outputs` (`api_id`, `models_id`), pre-upload verification requiring exactly the two nonempty `.joblib` model files, and two `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` steps (`id: api` for `alai-api-${{ github.sha }}-${{ github.run_attempt }}` and `id: models` for `alai-models-${{ github.sha }}-${{ github.run_attempt }}`, `if-no-files-found: error`, `retention-days: 3`). Verified with `actionlint 1.7.7` (exit 0) and local model verification guard tests. |
 | CI/CD | `C04` | `deploy` job: `main`-only download by ID & hash verification | `C03`, `G02` | `TBD` | `NOT RUN` | `TBD` |
 | CI/CD | `C05` | Local port-9090 smoke check before registry push | `C04`, `P03` | `TBD` | `NOT RUN` | `TBD` |
 | Delivery | `D01` | Push tested image & export immutable digest (`IMAGE_REF`) | `C05`, `G02` | `TBD` | `NOT RUN` | `TBD` |
