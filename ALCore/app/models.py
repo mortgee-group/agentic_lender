@@ -127,6 +127,10 @@ class LoanApplication(LoanApplicationCreate):
     underwriterDecision: UnderwriterDecision | None = None
     decidedBy: str | None = None
     decidedAt: datetime | None = None
+    # References to persisted lending evidence.
+    # Optional for compatibility with historical applications.
+    aiDecisionId: str | None = None
+    valuationId: str | None = None
 
     # Firestore timestamps.
     createdAt: datetime
@@ -284,3 +288,86 @@ class MessageListResponse(BaseModel):
 
     # Cursor identifying the starting point for the next page.
     nextCursor: str | None = None
+
+
+class AuditVerificationStatus(str, Enum):
+    """Represents the outcome of a mortgage audit verification."""
+
+    VERIFIED = "VERIFIED"
+    MISMATCH = "MISMATCH"
+    NOT_TOKENIZED = "NOT_TOKENIZED"
+    PENDING = "PENDING"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class AuditVerificationChecks(BaseModel):
+    """
+    Individual integrity checks performed during audit verification.
+
+    None indicates that a check could not be performed.
+    False indicates that a completed check detected a mismatch.
+    """
+
+    # Compare the recomputed evidence hash with persisted hashes.
+    recomputedHashMatchesStored: bool | None = None
+    recomputedHashMatchesOnChain: bool | None = None
+    storedHashMatchesOnChain: bool | None = None
+
+    # Verify the blockchain network, contract and application identity.
+    chainIdMatches: bool | None = None
+    contractAddressMatches: bool | None = None
+    applicationTokenMatches: bool | None = None
+
+    # Verify the original mortgage tokenization transaction.
+    transactionReceiptMatches: bool | None = None
+    eventAuditHashMatches: bool | None = None
+
+    # Verify the individual mortgage terms stored on-chain.
+    principalMatches: bool | None = None
+    aprMatches: bool | None = None
+    termMatches: bool | None = None
+    borrowerIdentifierMatches: bool | None = None
+
+
+class AuditVerificationResponse(BaseModel):
+    """
+    Read-only verification result for a mortgage audit record.
+
+    Exposes integrity results without returning the underlying
+    private credit memorandum or valuation evidence.
+    """
+
+    applicationId: str
+    status: AuditVerificationStatus
+
+    # Blockchain identity associated with the tokenization record.
+    tokenId: int | None = Field(default=None, ge=0)
+    transactionHash: str | None = None
+    contractAddress: str | None = None
+    chainId: int | None = Field(default=None, gt=0)
+
+    # Blockchain transaction metadata for audit traceability.
+    transactionBlockNumber: int | None = Field(
+        default=None,
+        ge=0,
+    )
+    verificationBlockNumber: int | None = Field(
+        default=None,
+        ge=0,
+    )
+
+    # Compare the evidence hash against the persisted audit hashes.
+    recomputedAuditHash: str | None = None
+    storedAuditHash: str | None = None
+    onChainAuditHash: str | None = None
+    eventAuditHash: str | None = None
+
+    # Individual verification results provide audit transparency.
+    checks: AuditVerificationChecks = Field(
+        default_factory=AuditVerificationChecks
+    )
+
+    detail: str | None = None
+
+    # Time at which the verification attempt was completed.
+    verifiedAt: datetime

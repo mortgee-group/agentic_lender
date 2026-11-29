@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth import verify_firebase_token
 from app.users import get_user_profile, create_user_profile
 from app.permissions import require_role
+from app.audit import verify_application_audit
 from google.api_core.exceptions import AlreadyExists
 import httpx
 import logging
@@ -32,6 +33,7 @@ from app.models import (
     UnderwriterDecisionRequest,
     ApplicationStatus,
     TokenizationResponse,
+    AuditVerificationResponse,
 )
 logger = logging.getLogger(__name__)
 app = FastAPI(
@@ -243,9 +245,17 @@ def list_applications(
 async def assess_mortgage_application(
     application_id: str,
     profile: UserProfile = Depends(
-        require_role(UserRole.BROKER, UserRole.UNDERWRITER)
+        require_role(
+            UserRole.BROKER,
+            UserRole.UNDERWRITER,
+        )
     ),
 ):
+    """
+    Request an AI property assessment for an active mortgage
+    application and persist the valuation evidence.
+    """
+
     application = get_application(application_id)
 
     if application is None:
@@ -254,12 +264,28 @@ async def assess_mortgage_application(
             detail="Application not found",
         )
 
-    if profile.role == UserRole.BROKER and application.brokerId != profile.uid:
+    # Brokers may only assess applications assigned to them.
+    if (
+        profile.role == UserRole.BROKER
+        and application.brokerId != profile.uid
+    ):
         raise HTTPException(
             status_code=403,
             detail="Insufficient permissions",
         )
 
+    # Historical lending evidence must not be replaced after
+    # AI underwriting has completed.
+    if application.lifecycleStatus != ApplicationStatus.APPLIED:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Property assessment is no longer allowed "
+                "for this application"
+            ),
+        )
+
+    # Send only the required mortgage information to AL-AI.
     assessment_data = application.model_dump(
         mode="json",
         include={
@@ -273,18 +299,27 @@ async def assess_mortgage_application(
     )
 
     try:
-        assessment = await assess_application(assessment_data)
+        assessment = await assess_application(
+            assessment_data
+        )
+
     except httpx.RequestError:
         raise HTTPException(
             status_code=503,
-            detail="AI assessment service is currently unavailable",
-    )
+            detail=(
+                "AI assessment service is currently unavailable"
+            ),
+        )
+
     except httpx.HTTPStatusError:
         raise HTTPException(
             status_code=502,
             detail="AI assessment service returned an error",
-    )
+        )
 
+    # The persistence layer rechecks the lifecycle inside a
+    # Firestore transaction in case underwriting completed
+    # while AL-AI was processing the assessment.
     save_valuation(
         application_id,
         assessment_data["property"],
@@ -478,3 +513,31 @@ def retrieve_tokenization(
         )
 
     return record
+
+
+@app.get(
+    "/applications/{application_id}/audit/verify",
+    response_model=AuditVerificationResponse,
+    tags=["Audit"],
+)
+def verify_mortgage_audit(
+    application_id: str,
+    profile: UserProfile = Depends(
+        require_role(
+            UserRole.BORROWER,
+            UserRole.BROKER,
+            UserRole.UNDERWRITER,
+        )
+    ),
+):
+    """Verify mortgage audit evidence against the blockchain."""
+
+    # Application access must be verified before retrieving
+    # private lending evidence or blockchain audit metadata.
+    application = get_authorized_application(
+        application_id,
+        profile,
+    )
+
+    # Verification is read-only and never submits a transaction.
+    return verify_application_audit(application)
