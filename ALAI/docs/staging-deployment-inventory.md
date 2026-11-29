@@ -18,7 +18,7 @@
 | Repository | `mortgee-group/agentic_lender` | Monorepo containing `ALAI/`, `ALCore/`, `ALWeb/`, `ALMobile/` |
 | Target Environment | `staging` | GitHub environment restricted to `refs/heads/main` |
 | Dedicated Cloud Run Service | `alai-staging` | Must remain distinct from existing staging backend services |
-| Last Updated (UTC) | `2026-11-29T16:49:00Z` | Update on each infrastructure, model, or release change |
+| Last Updated (UTC) | `2026-11-29T18:40:00Z` | Update on each infrastructure, model, or release change |
 | Updated By | `Dim4ks-git` | Maintainer handle |
 | Current Active Model Tag | `models-v1` | Format: `models-v<N>` (published in `M01`; lock file in `M02`) |
 | Current Active Cloud Run Revision | `TBD` | From `D04b` summary |
@@ -202,9 +202,9 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | `ALAI/tests/test_ai_endpoints.py` | `A02`, `A05` | Modify | Assert offline health fields; test raw, fenced, typed & invalid valuation outputs | `IN PROGRESS (A02 DONE, A05 PENDING)` |
 | `ALAI/tests/test_ml_endpoints.py` | `A02` | Modify | Assert offline health response contract | `DONE` |
 | `ALAI/tests/test_cors.py` | `A03` | Create | Verify `OPTIONS /api/v1/ml/predict/rf` for allowed & disallowed origins | `DONE` |
-| `ALAI/ci/package-api.sh` | `P01` | Create | Allowlisted `git archive` export + `tarfile` inspection (`api.tar.gz`) | `PENDING` |
-| `ALAI/Dockerfile` | `P02` | Create | Runtime container (`python:3.12-slim-bookworm`, Uvicorn on `${PORT:-8080}`) | `PENDING` |
-| `ALAI/ci/smoke-ml.py` | `P03` | Create | Stdlib HTTP smoke check: `/api/v1/health`, KNN, and RF predictions | `PENDING` |
+| `ALAI/ci/package-api.sh` | `P01` | Create | Allowlisted `git archive` export + `tarfile` inspection (`api.tar.gz`) | `DONE` |
+| `ALAI/Dockerfile` | `P02` | Create | Runtime container (`python:3.12-slim-bookworm`, Uvicorn on `${PORT:-8080}`) | `DONE` |
+| `ALAI/ci/smoke-ml.py` | `P03` | Create | Stdlib HTTP smoke check: `/api/v1/health`, KNN, and RF predictions | `DONE` |
 | `ALAI/ci/read-staging.sh` | `D02a` | Create | Check `main` tip freshness & record single 100%-traffic previous revision | `PENDING` |
 | `ALAI/ci/deploy-candidate.sh` | `D02b` | Create | Deploy digest to `alai-staging` with `--tag=candidate` (`--no-traffic` when prior revision exists) | `PENDING` |
 | `ALAI/ci/smoke-underwrite.py` | `D03` | Create | Single synthetic `POST /api/v1/ai/underwrite` (235s timeout, no retries) | `PENDING` |
@@ -290,9 +290,9 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | Serving | `A03` | Configure `ALWEB_ORIGIN` CORS middleware & `test_cors.py` | `S02`, `M03` (for tests) | `Agent` | `PASS` | `ALAI/app/main.py` configures `CORSMiddleware` when `ALWEB_ORIGIN` is nonempty; `ALAI/tests/test_cors.py` passed (`2 passed`) |
 | Serving | `A04` | Register `live_provider` marker for deterministic CI pytest | None | `TBD` | `NOT RUN` | `TBD` |
 | Serving | `A05` | Typed/fenced `ValuationOutput` parsing & tests | `A01`, `M03` (for tests) | `Agent` | `PASS` | `python -m pytest -q tests/test_ai_endpoints.py` (8 passed). Typed output takes precedence over raw text. Plain and fenced JSON produce the expected valuation. Invalid text and mismatched fences return HTTP 422. Local model hashes matched `models-v1`. |
-| Packaging | `P01` | Allowlisted `ALAI/ci/package-api.sh` | `P02` (for final check) | `TBD` | `NOT RUN` | `TBD` |
-| Packaging | `P02` | Runtime `ALAI/Dockerfile` (`${PORT:-8080}`) | None (models to boot) | `TBD` | `NOT RUN` | `TBD` |
-| Packaging | `P03` | Stdlib `ALAI/ci/smoke-ml.py` | None (running API to run) | `TBD` | `NOT RUN` | `TBD` |
+| Packaging | `P01` | Allowlisted `ALAI/ci/package-api.sh` | `P02` (for final check) | `Agent` | `PASS` | `ALAI/ci/package-api.sh` created (`bash -n` clean). Verified in isolated Git commit with `ALAI/Dockerfile` (`tar -tzf` lists only allowlisted `app/`, `ai/`, `config.py`, `requirements.txt`, `Dockerfile`, `model-release.json`; rejects existing output path and dummy `ai/.env`). Final live branch export check awaits committed `ALAI/Dockerfile` (`P02`). |
+| Packaging | `P02` | Runtime `ALAI/Dockerfile` (`${PORT:-8080}`) | None (models to boot) | `Agent` | `PASS` | `ALAI/Dockerfile` created (`python:3.12-slim-bookworm`, `USER 10001:10001`, `WORKDIR /opt/alai`, single Uvicorn process on `${PORT:-8080}`); assembled context built as `alai-port-test` with `models-v1` KNN/RF artifacts (`pip check` clean) and verified with `PORT=9090` (`GET http://127.0.0.1:9090/api/v1/health` → `HTTP/1.1 200 OK`, `{"status":"ok","groq_key_set":false,"ollama_reachable":false}`). |
+| Packaging | `P03` | Stdlib `ALAI/ci/smoke-ml.py` | None (running API to run) | `Agent` | `PASS` | `ALAI/ci/smoke-ml.py` created (`python -m py_compile` clean); verified against running `alai-port-test` container on `http://127.0.0.1:9090` (`health: PASS (status=ok)`, `knn: PASS (model=knn prediction=665584.83)`, `rf: PASS (model=rf prediction=509479.25)`). |
 | Cloud Setup | `G01` | Read-only GCP & caller inventory | None | `TBD` | `NOT RUN` | `TBD` |
 | Cloud Setup | `G02` | GCP APIs, IAM/WIF, Secret Manager, 9 GitHub vars | `G01` | `TBD` | `NOT RUN` | `TBD` |
 | CI/CD | `C01` | Workflow trigger + checksum-pinned Gitleaks `scan` job | `S01` | `TBD` | `NOT RUN` | `TBD` |
