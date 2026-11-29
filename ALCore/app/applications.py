@@ -108,12 +108,25 @@ def save_ai_decision(
     application_id: str,
     decision_data: dict,
 ) -> str:
-    """Save an AI decision and update the application atomically."""
+    """
+    Save an AI underwriting decision and update the application
+    in a single Firestore transaction.
+
+    The application must still be in the APPLIED state when
+    persistence occurs. This prevents concurrent underwriting
+    requests from creating multiple final AI decisions.
+    """
 
     now = datetime.now(timezone.utc)
 
     decision_ref = db.collection("aiDecisions").document()
-    application_ref = db.collection("applications").document(application_id)
+
+    application_ref = (
+        db.collection("applications")
+        .document(application_id)
+    )
+
+    transaction = db.transaction()
 
     decision_record = {
         "applicationId": application_id,
@@ -121,27 +134,67 @@ def save_ai_decision(
         "creditMemorandum": decision_data.get("credit_memo"),
         "reasoningLogs": decision_data.get("agent_trails", []),
         "agentConsensus": decision_data.get("agent_outputs", {}),
-        "individualDecisionTrails": decision_data.get("agent_trails", []),
+        "individualDecisionTrails": decision_data.get(
+            "agent_trails", []
+        ),
         "createdAt": now,
-        # Preserve the complete AL-AI response for auditing.
+
+        # Preserve the original AL-AI response for audit verification.
         "aiResponse": decision_data,
     }
 
     application_updates = {
         "estimatedLTV": decision_data.get("estimatedLTV"),
         "DTI": decision_data.get("DTI"),
-        "approvalLikelihood": decision_data.get("approvalLikelihood"),
+        "approvalLikelihood": decision_data.get(
+            "approvalLikelihood"
+        ),
         "riskTier": decision_data.get("riskTier"),
         "lifecycleStatus": "AI_DELIBERATED",
         "updatedAt": now,
+
+        # Identify the exact AI decision persisted for this application.
+        "aiDecisionId": decision_ref.id,
     }
 
-    batch = db.batch()
-    batch.set(decision_ref, decision_record)
-    batch.update(application_ref, application_updates)
-    batch.commit()
+    @firestore.transactional
+    def persist_decision(transaction):
+        # Recheck the current application state inside the transaction.
+        snapshot = application_ref.get(
+            transaction=transaction
+        )
 
-    return decision_ref.id
+        if not snapshot.exists:
+            raise HTTPException(
+                status_code=404,
+                detail="Application not found",
+            )
+
+        application = snapshot.to_dict()
+
+        if application.get("lifecycleStatus") != "APPLIED":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "AI underwriting has already been completed "
+                    "or is no longer allowed"
+                ),
+            )
+
+        # Persist the decision and lifecycle transition atomically.
+        transaction.set(
+            decision_ref,
+            decision_record,
+        )
+
+        transaction.update(
+            application_ref,
+            application_updates,
+        )
+
+        return decision_ref.id
+
+    return persist_decision(transaction)
 
 
 def get_ai_decision(application_id: str) -> dict | None:
@@ -170,11 +223,27 @@ def save_valuation(
     property_data: dict,
     assessment_data: dict,
 ) -> str:
-    """Save an AI property valuation to Firestore."""
+    """
+    Save a property valuation and its application reference
+    in a single Firestore transaction.
+
+    Valuations can only be added while the mortgage application
+    remains in the APPLIED lifecycle state.
+
+    Once AI underwriting has completed, valuation evidence
+    becomes historical lending evidence.
+    """
 
     now = datetime.now(timezone.utc)
 
     valuation_ref = db.collection("valuations").document()
+
+    application_ref = (
+        db.collection("applications")
+        .document(application_id)
+    )
+
+    transaction = db.transaction()
 
     valuation_record = {
         "applicationId": application_id,
@@ -183,9 +252,49 @@ def save_valuation(
         "createdAt": now,
     }
 
-    valuation_ref.set(valuation_record)
+    @firestore.transactional
+    def persist_valuation(transaction):
+        # Revalidate the application lifecycle immediately before
+        # saving the valuation.
+        snapshot = application_ref.get(
+            transaction=transaction
+        )
 
-    return valuation_ref.id
+        if not snapshot.exists:
+            raise HTTPException(
+                status_code=404,
+                detail="Application not found",
+            )
+
+        application = snapshot.to_dict()
+
+        if application.get("lifecycleStatus") != "APPLIED":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Property assessment is no longer allowed "
+                    "for this application"
+                ),
+            )
+
+        # Save the valuation without modifying historical documents.
+        transaction.set(
+            valuation_ref,
+            valuation_record,
+        )
+
+        # Record the most recently accepted valuation.
+        transaction.update(
+            application_ref,
+            {
+                "valuationId": valuation_ref.id,
+                "updatedAt": now,
+            },
+        )
+
+        return valuation_ref.id
+
+    return persist_valuation(transaction)
 
 
 def get_valuation(application_id: str) -> dict | None:
