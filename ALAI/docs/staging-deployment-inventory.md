@@ -18,9 +18,9 @@
 | Repository | `mortgee-group/agentic_lender` | Monorepo containing `ALAI/`, `ALCore/`, `ALWeb/`, `ALMobile/` |
 | Target Environment | `staging` | GitHub environment restricted to `refs/heads/main` |
 | Dedicated Cloud Run Service | `alai-staging` | Must remain distinct from existing staging backend services |
-| Last Updated (UTC) | `2026-11-29T14:30:00Z` | Update on each infrastructure, model, or release change |
-| Updated By | `TBD` | Maintainer handle |
-| Current Active Model Tag | `TBD` | Format: `models-v<N>` (matches `ALAI/model-release.json`) |
+| Last Updated (UTC) | `2026-11-29T16:29:30Z` | Update on each infrastructure, model, or release change |
+| Updated By | `Dim4ks-git` | Maintainer handle |
+| Current Active Model Tag | `models-v1` | Format: `models-v<N>` (published in `M01`; lock file in `M02`) |
 | Current Active Cloud Run Revision | `TBD` | From `D04b` summary |
 | Last Known-Good Revision (Rollback) | `TBD` | Keep image digest & secret version retained |
 | Stable Service URL | `TBD` | HTTPS origin without trailing slash; **never** use candidate URL |
@@ -162,12 +162,20 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 
 | Release Tag | Target Git Commit | KNN SHA-256 & Size (Bytes) | RF SHA-256 & Size (Bytes) | Eval Metrics (KNN / RF MAE & R²) | ML Lib Versions | Status (`ACTIVE` / `SUPERSEDED` / `PLANNED`) | Notes |
 |---|---|---|---|---|---|---|---|
-| `models-v1` | `TBD` | `TBD` (`TBD` B) | `TBD` (`TBD` B) | `TBD` | `TBD` | `PLANNED` | Initial staging baseline |
+| `models-v1` | `e81bc150ed9184019a8efec5c0e9893fe3c1deb8` | `dc0961c3dccaab913513510f0f39c8918eafd7249a049a8b18ea941e6f2dc2c4` (`664482` B) | `1d427f3b056c0c65d77ad6696142a662177fefcbe167d4235c353fc23223888b` (`116583376` B) | KNN: MAE €166,026.51, R² 0.6300 / RF: MAE €150,375.91, R² 0.6916 | Python 3.12.15, sklearn 1.5.2, scipy 1.17.1, pandas 2.2.3, numpy 1.26.4, joblib 1.4.2 | `ACTIVE` | Initial staging baseline ([release](https://github.com/mortgee-group/agentic_lender/releases/tag/models-v1)) |
 | *(add new row per release)* | | | | | | | |
 
 ### 4.2 Active Lock File Snapshot (`ALAI/model-release.json`)
 
 - Expected schema: exactly 3 string keys — `tag`, `knn_sha256`, `rf_sha256` (64 lowercase hex chars).
+- Pinned contents (`M02` verified):
+  ```json
+  {
+    "tag": "models-v1",
+    "knn_sha256": "dc0961c3dccaab913513510f0f39c8918eafd7249a049a8b18ea941e6f2dc2c4",
+    "rf_sha256": "1d427f3b056c0c65d77ad6696142a662177fefcbe167d4235c353fc23223888b"
+  }
+  ```
 - Local verification command:
   ```bash
   python -m json.tool ALAI/model-release.json
@@ -184,8 +192,8 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 |---|---|---|---|---|
 | `ALAI/.gitignore` | `S01` | Modify / Create | Exclude `.env`, `.env.*`, `ml/model/*.joblib`, `.venv/` (allow `!.env.example`) | `DONE` |
 | `ALAI/requirements.txt` | `S02` | Modify (if needed) | Pin resolved `scipy` (`scipy==1.17.1`) and verify Python 3.12 resolution | `DONE` |
-| `ALAI/model-release.json` | `M02` | Create | Pinned `tag`, `knn_sha256`, `rf_sha256` lock file | `PENDING` |
-| `ALAI/ci/fetch-models.sh` | `M03` | Create | Download & SHA-256 verify pinned models before Python imports | `PENDING` |
+| `ALAI/model-release.json` | `M02` | Create | Pinned `tag`, `knn_sha256`, `rf_sha256` lock file | `DONE` |
+| `ALAI/ci/fetch-models.sh` | `M03` | Create | Download & SHA-256 verify pinned models before Python imports | `DONE` |
 | `ALAI/ai/crew.py` | `A01`, `A05` | Modify | All 4 agents on `get_cloud_llm_groq()`; remove duplicate `@agent`; `output_pydantic=ValuationOutput` | `PENDING` |
 | `ALAI/app/main.py` | `A02`, `A03`, `A05` | Modify | Offline `ai_health`, `ALWEB_ORIGIN` CORS middleware, typed/fenced `ValuationOutput` parsing | `PENDING` |
 | `ALAI/pytest.ini` | `A04` | Modify | Register `live_provider` marker | `PENDING` |
@@ -274,9 +282,9 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 |---|---|---|---|---|---|---|
 | Foundation | `S01` | Untrack/ignore `ALAI/.env` & model/venv files | None | `Agent` | `PASS` | `ALAI/.gitignore` updated; `ALAI/.env` untracked (`git ls-files` empty, `git check-ignore` passes) |
 | Foundation | `S02` | Verify Python 3.12 deps & pin `scipy` | None | `Agent` | `PASS` | `scipy==1.17.1` pinned in `ALAI/requirements.txt`; verified on `python:3.12-slim-bookworm` (`3.12.16`, `scipy 1.17.1`, `sklearn 1.5.2`, `pandas 2.2.3`, `numpy 1.26.4`, `joblib 1.4.2`, `pip check` clean) |
-| Models | `M01` | Train locally & publish `models-v1` GitHub Release | `S02` | `TBD` | `NOT RUN` | `TBD` |
-| Models | `M02` | Pin tag & SHA-256 hashes in `ALAI/model-release.json` | `M01` | `TBD` | `NOT RUN` | `TBD` |
-| Models | `M03` | Add `ALAI/ci/fetch-models.sh` with SHA-256 verification | `M02` | `TBD` | `NOT RUN` | `TBD` |
+| Models | `M01` | Train locally & publish `models-v1` GitHub Release | `S02` | `Agent / Dim4ks-git` | `PASS` | Published [`models-v1`](https://github.com/mortgee-group/agentic_lender/releases/tag/models-v1) (`--latest=false`, target `e81bc150ed9184019a8efec5c0e9893fe3c1deb8`); 13 ML & valuation tests passed; KNN/RF SHA-256 & sizes verified |
+| Models | `M02` | Pin tag & SHA-256 hashes in `ALAI/model-release.json` | `M01` | `Agent` | `PASS` | `ALAI/model-release.json` created with `models-v1` and verified local KNN/RF SHA-256 hashes (`python -m json.tool` & `sha256sum` match) |
+| Models | `M03` | Add `ALAI/ci/fetch-models.sh` with SHA-256 verification | `M02` | `Agent` | `PASS` | `ALAI/ci/fetch-models.sh` created & verified against `models-v1` release; tampered `rf_sha256` fails nonzero and leaves `DEST` absent |
 | Serving | `A01` | Route all 4 crew agents to Groq; fix duplicate `@agent` | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
 | Serving | `A02` | Fast offline `ai_health` without localhost Ollama probe | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
 | Serving | `A03` | Configure `ALWEB_ORIGIN` CORS middleware & `test_cors.py` | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
