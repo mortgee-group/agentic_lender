@@ -75,6 +75,7 @@ class ALCrew:
         return Task(
             config=self.tasks_config["valuation_task"],
             agent=self.valuation_agent(),
+            output_pydantic=ValuationOutput,
             expected_output=(
                 "A valuation report containing predicted_value, "
                 "overvaluation_pct, ltv, collateral_risk and notes."

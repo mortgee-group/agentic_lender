@@ -289,7 +289,7 @@ gcloud secrets versions list alai-groq-key --project="$PROJECT"
 | Serving | `A02` | Fast offline `ai_health` without localhost Ollama probe | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
 | Serving | `A03` | Configure `ALWEB_ORIGIN` CORS middleware & `test_cors.py` | `S02`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
 | Serving | `A04` | Register `live_provider` marker for deterministic CI pytest | None | `TBD` | `NOT RUN` | `TBD` |
-| Serving | `A05` | Typed/fenced `ValuationOutput` parsing & tests | `A01`, `M03` (for tests) | `TBD` | `NOT RUN` | `TBD` |
+| Serving | `A05` | Typed/fenced `ValuationOutput` parsing & tests | `A01`, `M03` (for tests) | `Agent` | `PASS` | `python -m pytest -q tests/test_ai_endpoints.py` (8 passed). Typed output takes precedence over raw text. Plain and fenced JSON produce the expected valuation. Invalid text and mismatched fences return HTTP 422. Local model hashes matched `models-v1`. |
 | Packaging | `P01` | Allowlisted `ALAI/ci/package-api.sh` | `P02` (for final check) | `TBD` | `NOT RUN` | `TBD` |
 | Packaging | `P02` | Runtime `ALAI/Dockerfile` (`${PORT:-8080}`) | None (models to boot) | `TBD` | `NOT RUN` | `TBD` |
 | Packaging | `P03` | Stdlib `ALAI/ci/smoke-ml.py` | None (running API to run) | `TBD` | `NOT RUN` | `TBD` |

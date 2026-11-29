@@ -1,5 +1,6 @@
 # app/main.py
 import os
+import re
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
@@ -293,19 +294,20 @@ async def underwrite(request: UnderwriteRequest):
     if len(task_outputs) >= 3:
         if task_outputs[0].pydantic is not None:
             agent_outputs["affordability"] = task_outputs[0].pydantic.model_dump()
-        try:
-            raw_valuation=task_outputs[1].raw.strip()
-
-            if raw_valuation.startswith("````"):
-                raw_valuation = raw_valuation.split("\n", 1)[1]
-                raw_valuation = raw_valuation.rsplit("````", 1)[0].strip()
-
-            valuation = ValuationOutput.model_validate_json(raw_valuation)
-            agent_outputs["valuation"] = valuation.model_dump()
-        except ValueError as e:
-                raise HTTPException(status_code=422, detail=f"Invalid valuation agent output: {e}")
-
-           
+        valuation_task = task_outputs[1]
+        valuation = valuation_task.pydantic
+        if not isinstance(valuation, ValuationOutput):
+            raw = valuation_task.raw
+            if isinstance(raw, str):
+                raw = raw.strip()
+                fence = re.fullmatch(r"(?P<fence>`{3,})(?:json)?[ \t]*\r?\n(?P<body>.*?)\r?\n(?P=fence)", raw, re.DOTALL | re.IGNORECASE)
+                if fence:
+                    raw = fence["body"]
+            try:
+                valuation = ValuationOutput.model_validate_json(raw)
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=f"Invalid valuation agent output: {e}") from e
+        agent_outputs["valuation"] = valuation.model_dump()
 
         if task_outputs[2].pydantic is not None:
             agent_outputs["market_research"] = task_outputs[2].pydantic.model_dump()

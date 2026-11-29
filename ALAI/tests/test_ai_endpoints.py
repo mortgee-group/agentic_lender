@@ -1,10 +1,11 @@
 # tests/test_ai_endpoints.py
+import json
 from unittest.mock import patch, MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from ai.models import UnderwritingDecision
+from ai.models import UnderwritingDecision, ValuationOutput
 
 
 @pytest.fixture(scope="module")
@@ -26,8 +27,9 @@ def test_underwrite_rejects_bad_input(client):
     assert resp.status_code == 422
 
 
+@pytest.mark.parametrize("valuation_format", ["raw", "fenced", "typed", "invalid", "mismatched_fence"])
 @patch("app.main.ALCrew")
-def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_inputs):
+def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_inputs, valuation_format):
     """Mock the crew so we test endpoint wiring, not LLM latency."""
     fake_decision = UnderwritingDecision(
         decision="DECLINE",
@@ -47,15 +49,22 @@ def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_in
     task1 = MagicMock()
     task1.pydantic = None
 
-    task1.raw = """
-    {
+    expected_valuation = {
         "predicted_value": 385000,
         "overvaluation_pct": -9.09,
         "ltv": 86.36,
         "collateral_risk": "Low",
         "notes": "Mock valuation result"
     }
-    """
+    task1.raw = json.dumps(expected_valuation)
+    if valuation_format == "fenced":
+        task1.raw = f"  ```json\n{task1.raw}\n```  "
+    elif valuation_format == "mismatched_fence":
+        task1.raw = f"````json\n{task1.raw}\n```"
+    elif valuation_format in ("typed", "invalid"):
+        task1.raw = "bogus"
+        if valuation_format == "typed":
+            task1.pydantic = ValuationOutput(**expected_valuation)
 
     task2 = MagicMock()
     task2.pydantic = MagicMock()
@@ -70,8 +79,10 @@ def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_in
     mock_crew.kickoff.return_value = mock_result
 
     resp = client.post("/api/v1/ai/underwrite", json=sample_underwrite_inputs)
-    print("STATUS:", resp.status_code)
-    print("ERROR DETAILS:", resp.json())
+    if valuation_format in ("invalid", "mismatched_fence"):
+        assert resp.status_code == 422
+        assert "Invalid valuation agent output" in resp.json()["detail"]
+        return
 
     assert resp.status_code == 200
     body = resp.json()
@@ -86,6 +97,7 @@ def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_in
     assert body["riskTier"] == "Tier 4"
     assert body["lifecycleStatus"] == "AI_DELIBERATED"
     assert set(body["agent_outputs"].keys()) == {"affordability", "valuation", "market_research"}
+    assert body["agent_outputs"]["valuation"] == expected_valuation
     mock_crew.kickoff.assert_called_once()
 
 
