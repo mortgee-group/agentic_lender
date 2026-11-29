@@ -13,7 +13,11 @@ def client():
 def test_health(client):
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
-    assert "ollama_reachable" in resp.json()
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["ollama_reachable"] is False
+    assert "groq_key_set" in body
+    assert isinstance(body["groq_key_set"], bool)
 
 
 def test_predict_rf(client, sample_property):

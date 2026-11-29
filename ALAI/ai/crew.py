@@ -2,7 +2,7 @@
 from crewai import Agent, Crew, Process, Task
 from crewai.project import CrewBase, agent, crew, task
 
-from ai.llms import get_cloud_llm_groq, get_local_llm
+from ai.llms import get_cloud_llm_groq
 from ai.tools import ValuationLookupTool
 from ai.models import UnderwritingDecision, AffordabilityOutput, ValuationOutput, MarketResearchOutput
 
@@ -14,7 +14,6 @@ class ALCrew:
     agents_config = "config/agents.yaml"
     tasks_config = "config/tasks.yaml"
 
-    @agent
     @agent
     def affordability_agent(self) -> Agent:
         return Agent(
@@ -58,7 +57,7 @@ class ALCrew:
                     "of experience in mortgage lending."
                 ),
             },
-            llm=get_local_llm(),
+            llm=get_cloud_llm_groq(),
             verbose=True,
         )
 
@@ -75,6 +74,7 @@ class ALCrew:
         return Task(
             config=self.tasks_config["valuation_task"],
             agent=self.valuation_agent(),
+            output_pydantic=ValuationOutput,
             expected_output=(
                 "A valuation report containing predicted_value, "
                 "overvaluation_pct, ltv, collateral_risk and notes."

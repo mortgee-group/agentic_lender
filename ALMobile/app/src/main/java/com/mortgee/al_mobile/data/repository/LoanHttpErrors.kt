@@ -13,7 +13,7 @@ internal fun classifyLoanRejection(code: Int, body: String?, moshi: Moshi): Loan
     401 -> LoanSubmitResult.SignInRequired
     403 -> LoanSubmitResult.Forbidden
     422 -> decodeLoanValidation(moshi, body)
-    503 -> if (isNoBrokersAvailable(moshi, body)) {
+    503 -> if (hasExactDetail(moshi, body, NO_BROKERS_DETAIL)) {
         LoanSubmitResult.NoBroker
     } else {
         LoanSubmitResult.Unconfirmed
@@ -21,7 +21,7 @@ internal fun classifyLoanRejection(code: Int, body: String?, moshi: Moshi): Loan
     else -> LoanSubmitResult.Unconfirmed
 }
 
-private fun isNoBrokersAvailable(moshi: Moshi, body: String?): Boolean {
+private fun hasExactDetail(moshi: Moshi, body: String?, expectedDetail: String): Boolean {
     if (body.isNullOrBlank()) return false
     val root = try {
         moshi.adapter(Any::class.java).fromJson(body)
@@ -30,7 +30,7 @@ private fun isNoBrokersAvailable(moshi: Moshi, body: String?): Boolean {
     }
     val rootMap = root as? Map<*, *> ?: return false
     val detail = rootMap["detail"] as? String ?: return false
-    return detail == NO_BROKERS_DETAIL
+    return detail == expectedDetail
 }
 
 internal fun decodeLoanValidation(moshi: Moshi, body: String?): LoanSubmitResult.Invalid {

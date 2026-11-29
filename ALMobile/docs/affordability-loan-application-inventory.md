@@ -150,4 +150,5 @@ This document catalogs the reusable components, modified files, new production a
 | **LA-19** | Render editing, progress and the returned application reference | `LA-13`, `LA-18` | `C LoanApplicationScreen.kt`, `M LoanApplicationScreenTest.kt` | **DONE** (`LoanApplicationScreen`, `LoanApplicationScreenTest.submissionViews`) |
 | **LA-20** | Add a borrower action to the existing landing screen | Ready now | `M AuthenticatedLandingScreen.kt`, `C LoanLandingActionTest.kt` | **DONE** (`AuthenticatedLandingScreen`, `LoanLandingActionTest`) |
 | **LA-21** | Open and leave the form through the real authenticated landing | `LA-16`, `LA-19`, `LA-20` | `C LoanApplicationRoute.kt`, `M AuthenticatedLandingRoute.kt` | **DONE** (`LoanApplicationRoute`, `AuthenticatedLandingRoute`) |
-| **LA-22** | Verify the borrower journey and report the evidence | `LA-21` | Verification only (`testDebugUnitTest`, `assembleDebug`, `connectedDebugAndroidTest`, `pytest`) | Ready now |
+| **LA-22** | Verify the borrower journey and report the evidence | `LA-21` | Verification only (`testDebugUnitTest`, `assembleDebug`, `connectedDebugAndroidTest`, `pytest`) | **DONE** (`:app:testDebugUnitTest` 283 passed; `:app:assembleDebug` passed; `:app:connectedDebugAndroidTest` 4 loan/landing tests passed on `d20023e1`) |
+
