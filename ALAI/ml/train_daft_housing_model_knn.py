@@ -23,7 +23,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
 from sklearn.neighbors import KNeighborsRegressor
-from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
 
 from config import CLEAN_DATA_PATH, MODEL_DIR, KNN_MODEL_PATH
 from ml.clean_daft_housing_data import build_clean_dataset
@@ -148,22 +148,53 @@ actual = y_test                        # ✅ euros
 
 mae = mean_absolute_error(actual, preds)
 r2  = r2_score(actual, preds)
+rmse = np.sqrt(mean_squared_error(actual, preds))
+mape = np.mean(np.abs((actual - preds) / actual)) * 100
+median_price = actual.median()
 
 print("\nModel evaluation")
 print("----------------")
-print(f"Mean Absolute Error: € {mae:,.2f}")
-print(f"R² Score            : {r2:.4f}")
+print(f"Mean Absolute Error : €{mae:,.2f}")
+print(f"R² Score            : {r2:,.4f}")
+print(f"RMSE                : €{rmse:,.0f}")
+print(f"MAPE                : {mape:.2f}%")
+print(f"MAE as % of median  : {mae/median_price*100:.2f}%")
+print(f"Median actual price : €{median_price:,.0f}")
+
+# --- Cross-validation (honest performance estimate) ---
+from sklearn.model_selection import cross_val_score
+cv_scores = cross_val_score(pipeline, X, y, cv=5, scoring="r2")
+print(f"\nCV R² scores        : {', '.join(f'{s:.4f}' for s in cv_scores)}")
+print(f"CV R² mean          : {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
+
+# --- Overfitting check ---
+train_pred = pipeline.predict(X_train)
+train_r2 = r2_score(y_train, train_pred)
+print(f"\nTrain R²            : {train_r2:.4f}")
+print(f"Test  R²            : {r2:.4f}")
+print(f"Overfit gap         : {train_r2 - r2:.4f}")
+
+# --- Baseline comparison ---
+from sklearn.dummy import DummyRegressor
+baseline = DummyRegressor(strategy="median").fit(X_train, y_train)
+base_pred = baseline.predict(X_test)
+print(f"\nBaseline MAE        : €{mean_absolute_error(y_test, base_pred):,.0f}")
+print(f"Baseline R²         : {r2_score(y_test, base_pred):.4f}")
+
+# --- Feature importance (KNN has none; report transformed feature count instead) ---
+feat_names = pipeline.named_steps["preprocessor"].get_feature_names_out()
+print(f"\nTransformed feature count: {len(feat_names)}")
+print("Note: KNeighborsRegressor has no feature_importances_ attribute "
+      "(distance-based, not tree-based).")
 
 print("\nSample predictions")
 print("------------------")
-
 for a, p in zip(actual.iloc[:10], preds[:10]):
     print(
         f"Actual: €{a:,.0f} | "
         f"Predicted: €{p:,.0f} | "
         f"Difference: €{abs(a - p):,.0f}"
     )
-
 
 # ==========================================
 # 10. SANITY CHECK — predict on a single request

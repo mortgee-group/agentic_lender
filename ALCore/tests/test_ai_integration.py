@@ -4,7 +4,13 @@ import httpx
 from app.main import app
 from app.auth import verify_firebase_token
 from app.permissions import require_role
-from app.models import UserProfile, UserRole
+from app.models import (
+    UserProfile,
+    UserRole,
+    ApplicationStatus,
+)
+import pytest
+from fastapi import HTTPException
 import app.main as main_module
 
 
@@ -39,6 +45,7 @@ def test_assess_application_success(monkeypatch):
     class MockApplication:
         borrowerId = "borrower-123"
         brokerId = "broker-123"
+        lifecycleStatus = ApplicationStatus.APPLIED
 
         def model_dump(self, **kwargs):
             return {
@@ -113,6 +120,7 @@ def test_assess_returns_503_when_ai_unavailable(monkeypatch):
 
     mock_application = Mock()
     mock_application.brokerId = "broker-123"
+    mock_application.lifecycleStatus = ApplicationStatus.APPLIED
     mock_application.model_dump.return_value = {
         "property": {"county": "Kildare"},
     }
@@ -159,6 +167,7 @@ def test_assess_returns_502_when_ai_returns_error(monkeypatch):
 
     mock_application = Mock()
     mock_application.brokerId = "broker-123"
+    mock_application.lifecycleStatus = ApplicationStatus.APPLIED
     mock_application.model_dump.return_value = {
         "property": {"county": "Kildare"},
     }
@@ -206,5 +215,179 @@ def test_assess_returns_502_when_ai_returns_error(monkeypatch):
         assert response.json()["detail"] == (
             "AI assessment service returned an error"
         )
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    "lifecycle_status",
+    [
+        ApplicationStatus.AI_DELIBERATED,
+        ApplicationStatus.UNDERWRITER_APPROVED,
+        ApplicationStatus.FUNDED,
+        ApplicationStatus.CLOSED,
+    ],
+)
+def test_assessment_rejects_completed_underwriting(
+    lifecycle_status,
+    monkeypatch,
+):
+    """
+    Applications that have completed underwriting must not
+    receive another property assessment.
+    """
+
+    mock_application = Mock()
+
+    mock_application.brokerId = "broker-123"
+
+    mock_application.lifecycleStatus = lifecycle_status
+
+    monkeypatch.setattr(
+        main_module,
+        "get_application",
+        Mock(return_value=mock_application),
+    )
+
+    mock_assess = AsyncMock()
+    mock_save_valuation = Mock()
+
+    monkeypatch.setattr(
+        main_module,
+        "assess_application",
+        mock_assess,
+    )
+
+    monkeypatch.setattr(
+        main_module,
+        "save_valuation",
+        mock_save_valuation,
+    )
+
+    route = next(
+        route for route in app.routes
+        if getattr(route, "path", None)
+        == "/applications/{application_id}/assess"
+    )
+
+    role_dependency = route.dependant.dependencies[0].call
+
+    app.dependency_overrides[role_dependency] = (
+        lambda: UserProfile(
+            uid="broker-123",
+            email="broker@example.com",
+            role=UserRole.BROKER,
+            display_name="Test Broker",
+        )
+    )
+
+    try:
+        response = client.post(
+            "/applications/APP-001/assess"
+        )
+
+        assert response.status_code == 409
+
+        assert response.json()["detail"] == (
+            "Property assessment is no longer allowed "
+            "for this application"
+        )
+
+        # Reject the request before calling AL-AI.
+        mock_assess.assert_not_awaited()
+
+        mock_save_valuation.assert_not_called()
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_assessment_rejects_late_valuation_persistence(
+    monkeypatch,
+):
+    """
+    The persistence layer can reject a valuation if underwriting
+    completes while AL-AI is processing the assessment.
+    """
+
+    mock_application = Mock()
+
+    mock_application.brokerId = "broker-123"
+
+    mock_application.lifecycleStatus = ApplicationStatus.APPLIED
+
+    mock_application.model_dump.return_value = {
+        "property": {
+            "county": "Kilkenny",
+        },
+    }
+
+    monkeypatch.setattr(
+        main_module,
+        "get_application",
+        Mock(return_value=mock_application),
+    )
+
+    mock_assess = AsyncMock(
+        return_value={
+            "predicted_value": 350000,
+        }
+    )
+
+    monkeypatch.setattr(
+        main_module,
+        "assess_application",
+        mock_assess,
+    )
+
+    mock_save_valuation = Mock(
+        side_effect=HTTPException(
+            status_code=409,
+            detail=(
+                "Property assessment is no longer allowed "
+                "for this application"
+            ),
+        )
+    )
+
+    monkeypatch.setattr(
+        main_module,
+        "save_valuation",
+        mock_save_valuation,
+    )
+
+    route = next(
+        route for route in app.routes
+        if getattr(route, "path", None)
+        == "/applications/{application_id}/assess"
+    )
+
+    role_dependency = route.dependant.dependencies[0].call
+
+    app.dependency_overrides[role_dependency] = (
+        lambda: UserProfile(
+            uid="broker-123",
+            email="broker@example.com",
+            role=UserRole.BROKER,
+            display_name="Test Broker",
+        )
+    )
+
+    try:
+        response = client.post(
+            "/applications/APP-001/assess"
+        )
+
+        assert response.status_code == 409
+
+        assert response.json()["detail"] == (
+            "Property assessment is no longer allowed "
+            "for this application"
+        )
+
+        mock_assess.assert_awaited_once()
+
+        mock_save_valuation.assert_called_once()
+
     finally:
         app.dependency_overrides.clear()

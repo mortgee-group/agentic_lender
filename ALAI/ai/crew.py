@@ -99,7 +99,7 @@ class ALCrew:
                 self.valuation_task(),
                 self.market_research_task(),
             ],
-            output_pydantic=UnderwritingDecision,       # 👈 NEW
+            output_pydantic=UnderwritingDecision,       
         )
 
     @crew

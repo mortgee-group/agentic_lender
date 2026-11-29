@@ -7,7 +7,7 @@ from typing import List, Optional
 
 import time
 import httpx
-
+import logging
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -18,6 +18,8 @@ from config import RF_MODEL_PATH, KNN_MODEL_PATH
 from ai import ALCrew
 from ai.models import UnderwritingDecision, ValuationOutput
 from app.stress_test import StressTestRequest, StressTestResponse, run_stress_test
+
+logger = logging.getLogger(__name__)
 
 # ----- Load models once at startup -----
 knn_model = joblib.load(KNN_MODEL_PATH)
@@ -75,7 +77,8 @@ _ECB_FALLBACK_RATE = 2.65  # last known MRR_FR; used if the API is unreachable
 async def get_ecb_main_refinancing_rate() -> float:
     """Fetch the latest ECB main refinancing rate (fixed rate, MRR_FR).
 
-    Cached for 1 hour. Falls back to a known recent value on failure.
+    Source: ECB Data Portal SDMX API, dataflow FM, key D.U2.EUR.4F.KR.MRR_FR.LEV.
+    Cached 1h; falls back to last cached value, then to a known recent rate.
     """
     now = time.time()
     if _ecb_cache["rate"] is not None and (now - _ecb_cache["fetched_at"]) < _ECB_CACHE_TTL:
@@ -104,8 +107,10 @@ async def get_ecb_main_refinancing_rate() -> float:
             _ecb_cache["rate"] = rate
             _ecb_cache["fetched_at"] = now
             return rate
-    except Exception:
-        # Keep serving the last cached value if we have one; otherwise fallback
+    except Exception as exc:
+        # Log so a silent fallback is visible in ops
+        logger.warning("ECB rate fetch failed (%s); using %s", exc,
+                       _ecb_cache["rate"] or _ECB_FALLBACK_RATE)
         return _ecb_cache["rate"] if _ecb_cache["rate"] is not None else _ECB_FALLBACK_RATE
     
 
@@ -173,6 +178,9 @@ class UnderwriteResponse(BaseModel):
     credit_memo: str
     agent_trails: str
     agent_outputs: dict = {}
+    ecb_benchmark_rate: float
+    ecb_rate_source: str ="live"      # "live" | "cached" | "fallback"
+    stress_test_rate: float
 
     # Fields AL-Core backfills into Firestore
     estimatedLTV: float
@@ -202,6 +210,7 @@ class AssessResponse(BaseModel):
     stress_tested_repayment: float
     max_borrowing_capacity: float
     ecb_benchmark_rate: float
+    ecb_rate_source: str = "live"   # "live" | "cached" | "fallback"
     stress_test_rate: float
 
 
@@ -235,14 +244,14 @@ class BatchPredictResponse(BaseModel):
 def predict_knn(details: PropertyDetails):
     X = to_dataframe(details)
     prediction = knn_model.predict(X)[0]
-    return {"model": "knn", "prediction": float(prediction)}
+    return {"model": "knn", "prediction": round(float(prediction), 2)}
 
 
 @app.post("/api/v1/ml/predict/rf")
 def predict_rf(details: PropertyDetails):
     X = to_dataframe(details)
     prediction = rf_model.predict(X)[0]
-    return {"model": "rf", "prediction": float(prediction)}
+    return {"model": "rf", "prediction": round(float(prediction), 2)}
 
 
 @app.post("/api/v1/ml/predict/rf/batch", response_model=BatchPredictResponse)
@@ -272,7 +281,9 @@ async def underwrite(request: UnderwriteRequest):
     specs["property_type"] = _normalize_property_type(specs["property_type"])
     specs["county"] = specs["county"].strip().title()
     specs["ber_rating"] = specs["ber_rating"].strip().upper()
-
+    #pull live ECB rates
+    ecb_rate = await get_ecb_main_refinancing_rate()
+    stress_rate = ecb_rate + 2.0
     inputs = {
         "income": request.householdAnnualGrossIncome,
         "debt": request.existingDebtLiabilities,
@@ -280,6 +291,8 @@ async def underwrite(request: UnderwriteRequest):
         "term_years": request.requestedMortgageTerm,
         "asking_price": request.sellerAskingPrice,
         "property_specs": specs,
+        "ecb_rate": ecb_rate,              # <-- inject
+        "stress_test_rate": ecb_rate + 2.0, # <-- inject (CBI +2% buffer)
     }
 
     crew = ALCrew().crew()
@@ -321,7 +334,9 @@ async def underwrite(request: UnderwriteRequest):
         agent_outputs["valuation"] = valuation.model_dump()
 
         if task_outputs[2].pydantic is not None:
-            agent_outputs["market_research"] = task_outputs[2].pydantic.model_dump()
+            mr = task_outputs[2].pydantic.model_dump()
+            mr["ecb_rate"] = ecb_rate          # authoritative, overrides LLM
+            agent_outputs["market_research"] = mr
 
     likelihood = (
         "High" if decision_obj.decision == "APPROVE"
@@ -348,6 +363,8 @@ async def underwrite(request: UnderwriteRequest):
         approvalLikelihood=likelihood,
         riskTier=risk_tier,
         lifecycleStatus="AI_DELIBERATED",
+        ecb_benchmark_rate=ecb_rate,       
+        stress_test_rate=stress_rate,
     )
 
 
@@ -388,28 +405,14 @@ async def assess(request: AssessRequest):
 
     # Stress-test at ECB benchmark + 2% buffer
     
-    ECB_BENCHMARK = await get_ecb_main_refinancing_rate()
-    stress_rate = ECB_BENCHMARK + 2.0
+    ecb_benchmark = await get_ecb_main_refinancing_rate()
+    stress_rate = ecb_benchmark + 2.0
     r = (stress_rate / 100) / 12
     n = request.requestedMortgageTerm * 12
     if r == 0:
         monthly = loan / n if n else 0
     else:
         monthly = loan * r * (1 + r) ** n / ((1 + r) ** n - 1)
-    
-        
-
-    
-    # ECB_BENCHMARK = 3.75
-    # stress_rate = ECB_BENCHMARK + 2.0
-    # r = (stress_rate / 100) / 12
-    # n = request.requestedMortgageTerm * 12
-    # if r == 0:
-    #     monthly = loan / n if n else 0
-    # else:
-    #     monthly = loan * r * (1 + r) ** n / ((1 + r) ** n - 1)
-
-    
 
     annual_debt_service = monthly * 12 + request.existingDebtLiabilities
     dti = (annual_debt_service / request.householdAnnualGrossIncome * 100) \
@@ -424,6 +427,6 @@ async def assess(request: AssessRequest):
     dti=round(dti, 2),
     stress_tested_repayment=round(monthly, 2),
     max_borrowing_capacity=round(max_borrowing, 2),
-    ecb_benchmark_rate=ECB_BENCHMARK,
+    ecb_benchmark_rate=ecb_benchmark,
     stress_test_rate=stress_rate,
 )
