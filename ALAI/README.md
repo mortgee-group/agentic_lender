@@ -73,8 +73,7 @@ endpoints via `http://localhost:8000/docs`
 ```json
 {
     "model": "knn",
-    "prediction": 665584.8341768743
-}
+    "prediction": 665584.83}
 ```
 ## AL-Mobile (Fair-Price Property Checker), AL-Web (Collateral Assessment View)
 ## POST /api/v1/ml/predict/rf			
@@ -129,38 +128,41 @@ endpoints via `http://localhost:8000/docs`
     "borrowerId": "firebase_uid_123",
     "brokerId": "firebase_uid_456",
     "decision": "DECLINE",
-    "rationale": "The requested loan exceeds the Central Bank of Ireland 3.5× income cap of €262,500, so the application fails the regulatory borrowing limit.",
-    "ltv": 108.71,
-    "dti": 29.9,
+    "rationale": "The requested mortgage of €280,000 exceeds the regulatory borrowing limit of €262,500 (3.5× annual income). Stress‑tested monthly repayment at 4.65 % is €1,445, leading to a total debt‑service of €2,278 per month and a DTI of 36.5 %, which is within typical lender limits but the loan amount breaches the cap.",
+    "ltv": 108.8,
+    "dti": 36.5,
     "risk_rating": 4,
     "conditions": [
-        "The loan application fails the regulatory borrowing limit as per the Central Bank of Ireland guidelines.",
-        "The Loan-to-Value (LTV) ratio is 108.71%, which exceeds the typical maximum threshold of 90%, indicating a high collateral risk."
+        "Requested mortgage exceeds regulatory borrowing limit",
+        "Stress-tested monthly repayment exceeds typical lender limits"
     ],
-    "credit_memo": "The applicant's income is €6,250. The stress-tested mortgage repayment (30-yr at 6% interest) on the €280,000 loan is approx. €1,680. Existing loan payment is estimated at €189, giving total debt service €1,869 and a DTI of 29.9%, within typical limits. However, the requested loan exceeds the Central Bank of Ireland 3.5× income cap of €262,500, so the application fails the regulatory borrowing limit.",
-    "agent_trails": "decision='DECLINE' rationale='The requested loan exceeds the Central Bank of Ireland 3.5× income cap of €262,500, so the application fails the regulatory borrowing limit.' ltv=108.71 dti=29.9 risk_rating=4 conditions=['The loan application fails the regulatory borrowing limit as per the Central Bank of Ireland guidelines.', 'The Loan-to-Value (LTV) ratio is 108.71%, which exceeds the typical maximum threshold of 90%, indicating a high collateral risk.'] credit_memo=\"The applicant's income is €6,250. The stress-tested mortgage repayment (30-yr at 6% interest) on the €280,000 loan is approx. €1,680. Existing loan payment is estimated at €189, giving total debt service €1,869 and a DTI of 29.9%, within typical limits. However, the requested loan exceeds the Central Bank of Ireland 3.5× income cap of €262,500, so the application fails the regulatory borrowing limit.\"",
+    "credit_memo": "Full audit-ready credit memorandum text",
+    "agent_trails":"decision='DECLINE' rationale='The requested mortgage of €280,000 exceeds the regulatory borrowing limit of €262,500 (3.5× annual income). Stress‑tested monthly repayment at 4.65\ % is €1,445, leading to a total debt‑service of €2,278 per month and a DTI of 36.5\ %, which is within typical lender limits but the loan amount breaches the cap.' ltv=108.8 dti=36.5 risk_rating=4 conditions=['Requested mortgage exceeds regulatory borrowing limit', 'Stress-tested monthly repayment exceeds typical lender limits'] credit_memo='Full audit-ready credit memorandum text'",
     "agent_outputs": {
         "affordability": {
-            "dti": 29.9,
-            "stress_tested_repayment": 1680.0,
+            "dti": 36.5,
+            "stress_tested_repayment": 1445.0,
             "max_borrowing_capacity": 262500.0,
             "affordability_verdict": "Fail",
-            "notes": "Monthly gross income is €6,250. Stress‑tested mortgage repayment (30‑yr at 6% interest) on the €280,000 loan is approx. €1,680. Existing loan payment is estimated at €189, giving total debt service €1,869 and a DTI of 29.9%, within typical limits. However, the requested loan exceeds the Central Bank of Ireland 3.5× income cap of €262,500, so the application fails the regulatory borrowing limit."
+            "notes": "Requested mortgage of €280,000 exceeds the regulatory borrowing limit of €262,500 (3.5× annual income). Stress‑tested monthly repayment at 4.65 % is €1,445, leading to a total debt‑service of €2,278 per month and a DTI of 36.5 %, which is within typical lender limits but the loan amount breaches the cap. Hence the application is not affordable under the regulatory framework."
         },
         "valuation": {
-            "predicted_value": 257530.0,
-            "overvaluation_pct": 35.89,
-            "ltv": 108.71,
+            "predicted_value": 257529.75,
+            "overvaluation_pct": 35.92,
+            "ltv": 108.8,
             "collateral_risk": "High",
-            "notes": "The asking price of €350,000 is overvalued by approximately 35.89% compared to the ML-predicted fair value of €257,530. The Loan-to-Value (LTV) ratio is 108.71%, which exceeds the typical maximum threshold of 90%, indicating a high collateral risk. Additionally, the loan application fails the regulatory borrowing limit as per the Central Bank of Ireland guidelines."
+            "notes": "The asking price of €350,000 is about 35.9% above the ML‑predicted fair value of €257,530, indicating significant overvaluation. The requested loan amount of €280,000 results in an LTV of 108.8% based on the predicted value, far exceeding the 90% threshold and the regulatory borrowing cap of €262,500. Given the high LTV and substantial overvaluation, the collateral risk is classified as High and the loan would not be approved without substantial justification or additional security."
         },
         "market_research": {
-            "ecb_rate": 4.5,
-            "summary": "As of the latest update, the European Central Bank (ECB) main refinancing rate stands at 4.5%. This rate influences the cost of borrowing across the Eurozone, including Ireland. The Central Bank of Ireland maintains a regulatory borrowing cap of 3.5 times the borrower's income, which impacts mortgage lending trends by limiting the maximum loan amount relative to income. Recent market conditions show that mortgage affordability is challenged by high property valuations and rising interest rates. For instance, a stress-tested mortgage repayment on a €280,000 loan at a 6% interest rate results in a monthly payment of approximately €1,680, which can strain borrowers' budgets. Additionally, the overvaluation of properties, as evidenced by a 35.89% overvaluation in some cases, further complicates the borrowing landscape. These factors combined with a high Loan-to-Value (LTV) ratio exceeding 90% indicate increased collateral risk, making it crucial for borrowers to carefully assess their financial capacity and for lenders to adhere to regulatory guidelines."
+            "ecb_rate": 2.65,
+            "summary": "Irish mortgage lending operates under the Central Bank of Ireland’s macro‑prudential framework, which caps borrowing at 3.5 times gross household income, limits loan‑to‑value to 90 % for first‑time buyers (subject to an exception allowance), and requires stress‑testing new residential loans at the ECB main refinancing rate plus 2 percentage points (i.e., 4.65 %). The ECB’s current main refinancing rate is 2.65 % (ECB MRR_FR). These parameters define the affordability and eligibility thresholds for mortgage underwriting today."
         }
     },
-    "estimatedLTV": 108.71,
-    "DTI": 29.9,
+    "ecb_benchmark_rate": 2.65,
+    "ecb_rate_source": "live",
+    "stress_test_rate": 4.65,
+    "estimatedLTV": 108.8,
+    "DTI": 36.5,
     "approvalLikelihood": "Low",
     "riskTier": "Tier 4",
     "lifecycleStatus": "AI_DELIBERATED"
@@ -251,6 +253,7 @@ endpoints via `http://localhost:8000/docs`
     "stress_tested_repayment": 2268.8,
     "max_borrowing_capacity": 332500.0,
     "ecb_benchmark_rate": 2.65,
+    "ecb_rate_source": "live",
     "stress_test_rate": 4.65
 }
 ```
@@ -306,3 +309,15 @@ endpoints via `http://localhost:8000/docs`
     ]
 }
 ```
+
+# Testing
+To run tests all test\
+``` 
+cmd
+
+python -m pytest -v
+
+```
+- Ensure your API keys are in .env,
+- ollama is running
+- Both ML models are trained and exist in `ml/model` directory
