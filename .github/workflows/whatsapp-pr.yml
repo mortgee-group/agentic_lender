@@ -1,33 +1,83 @@
 name: WhatsApp PR notification
 
 on:
-  pull_request_target:
-    types: [opened, ready_for_review]
+  workflow_run:
+    workflows: ["Mobile CI and delivery"]
+    types: [completed]
+  schedule:
+    - cron: '13,43 * * * *'
 
-permissions: {}
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: whatsapp-android-review
+  cancel-in-progress: false
 
 jobs:
   notify:
-    if: ${{ !github.event.pull_request.draft }}
+    if: >-
+      vars.WHATSAPP_ANDROID_NOTIFY_ENABLED == 'true' &&
+      vars.WHATSAPP_ANDROID_NOTIFY_ACTIVATION_UTC != '' &&
+      vars.WHATSAPP_ANDROID_NOTIFY_RETENTION_DAYS != '' &&
+      github.repository_id == '1412320368' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.repository.default_branch == 'main' &&
+        github.event.action == 'completed' &&
+        github.event.workflow_run.repository.id == 1412320368 &&
+        github.event.workflow_run.head_repository.id == 1412320368 &&
+        github.event.workflow_run.workflow_id == 387275511 &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WHATSAPP_ANDROID_NOTIFY_ENABLED: ${{ vars.WHATSAPP_ANDROID_NOTIFY_ENABLED }}
+      WHATSAPP_ANDROID_NOTIFY_ACTIVATION_UTC: ${{ vars.WHATSAPP_ANDROID_NOTIFY_ACTIVATION_UTC }}
+      WHATSAPP_ANDROID_NOTIFY_RETENTION_DAYS: ${{ vars.WHATSAPP_ANDROID_NOTIFY_RETENTION_DAYS }}
     steps:
-      - name: Post review link to WhatsApp
+      # Actions expression string comparisons ignore case.
+      - name: Require exact trusted ref and operator inputs
+        shell: bash
+        run: |
+          # These events run on the default branch. The adapter verifies its name
+          # from the canonical repository API, including when cron has no payload.
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+          [[ "$WHATSAPP_ANDROID_NOTIFY_ENABLED" == true ]]
+          [[ "$WHATSAPP_ANDROID_NOTIFY_RETENTION_DAYS" =~ ^([7-9]|[1-9][0-9]+)$ ]]
+          [[ "$WHATSAPP_ANDROID_NOTIFY_ACTIVATION_UTC" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
+          [[ "$(date -u -d "$WHATSAPP_ANDROID_NOTIFY_ACTIVATION_UTC" +%FT%TZ 2>/dev/null)" == "$WHATSAPP_ANDROID_NOTIFY_ACTIVATION_UTC" ]]
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check eligibility and reservation
+        id: check
         env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -EsB .github/scripts/run_android_review_notifier.py check
+      - name: Reserve once
+        if: steps.check.outputs.name != ''
+        id: reserve
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.check.outputs.name }}
+          path: ${{ runner.temp }}/android-review/reservation.txt
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 7
+      - name: Confirm reservation and recheck before sending
+        if: steps.check.outputs.name != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.reserve.outputs.artifact-id }}
+          PR_CREATED: ${{ steps.check.outputs.created }}
           WAHA_URL: ${{ secrets.WAHA_URL }}
           WAHA_API_KEY: ${{ secrets.WAHA_API_KEY }}
-          GROUP_ID: ${{ secrets.WHATSAPP_GROUP_ID }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          message=$(printf 'Please review PR #%s — %s\n%s' \
-            "$PR_NUMBER" "$PR_TITLE" "$PR_URL")
-
-          jq -n --arg chatId "$GROUP_ID" --arg text "$message" \
-            '{session: "default", chatId: $chatId, text: $text}' |
-            curl --fail --silent --show-error --max-time 20 \
-              --output /dev/null \
-              --header "X-Api-Key: $WAHA_API_KEY" \
-              --header "Content-Type: application/json" \
-              --data-binary @- \
-              "${WAHA_URL%/}/api/sendText"
+          WHATSAPP_GROUP_ID: ${{ secrets.WHATSAPP_GROUP_ID }}
+        run: python3 -EsB .github/scripts/run_android_review_notifier.py send
