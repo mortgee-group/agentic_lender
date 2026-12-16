@@ -1,0 +1,156 @@
+name: ALWeb synthetic CI
+
+on:
+  pull_request:
+    paths:
+      - 'ALWeb/AL-Web-React-Dashboard/**'
+      - '.github/workflows/alweb.yml'
+      - '.github/workflows/alweb-staging.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ALWeb/AL-Web-React-Dashboard/**'
+      - '.github/workflows/alweb.yml'
+      - '.github/workflows/alweb-staging.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: ALWeb/AL-Web-React-Dashboard
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+
+      - name: Test verifier and build with synthetic inputs
+        run: |
+          set -euo pipefail
+          private=$(mktemp -d)
+          trap 'rm -rf "$private"' EXIT
+          node_dir=$(dirname "$(command -v node)")
+          clean=(env -i "PATH=${node_dir}:/usr/bin:/bin" "HOME=$private" "TMPDIR=$private")
+          if [[ "$("${clean[@]}" node --version)" != 'v24.24.0' ]]; then
+            echo 'Pinned Node version must be exactly v24.24.0' >&2
+            exit 1
+          fi
+          check_dotenv() {
+            shopt -s nullglob
+            for file in .env .env.*; do
+              [[ "$file" == .env.example ]] && continue
+              if [[ -e "$file" || -L "$file" ]]; then
+                echo 'Unexpected project dotenv file' >&2
+                exit 1
+              fi
+            done
+          }
+          check_dotenv
+
+          repo_root=$("${clean[@]}" git rev-parse --show-toplevel)
+          is_tracked() {
+            local tracked
+            if ! tracked=$("${clean[@]}" git -C "$repo_root" ls-files -- "$1" 2>/dev/null); then
+              echo 'Failed to check git tracked files' >&2
+              exit 1
+            fi
+            [[ "$tracked" == "$1" ]]
+          }
+          require_regular_file() {
+            if [[ ! -f "$1" || -L "$1" ]]; then
+              echo "Expected regular non-symlink file: $1" >&2
+              exit 1
+            fi
+          }
+
+          if [[ ! -d ci || -L ci ]]; then
+            echo 'Expected regular non-symlink directory: ci' >&2
+            exit 1
+          fi
+
+          baseline_test='ci/verify-build.test.mjs'
+          require_regular_file "$baseline_test"
+
+          staging_marker='.github/workflows/alweb-staging.yml'
+          staging_tests=(
+            'ci/build-staging-artifact.test.mjs'
+            'ci/deploy-hosting-preview.test.mjs'
+            'ci/fixed-hosting-transport.test.mjs'
+            'ci/hosting-release-transport.test.mjs'
+            'ci/plan-hosting-release.test.mjs'
+            'ci/prepare-hosting-version.test.mjs'
+            'ci/promote-hosting-release.test.mjs'
+            'ci/read-hosting-state.test.mjs'
+            'ci/read-staging-actions-evidence.test.mjs'
+            'ci/release-fixed-hosting-preview.test.mjs'
+            'ci/run-fixed-staging-release.test.mjs'
+            'ci/run-staging-build.test.mjs'
+            'ci/run-staging-release.test.mjs'
+            'ci/smoke-hosting.test.mjs'
+            'ci/staging-builder-outputs.test.mjs'
+            'ci/staging-builder-wiring.test.mjs'
+            'ci/staging-env.test.mjs'
+          )
+
+          staging_included=false
+          if is_tracked "$staging_marker"; then
+            staging_included=true
+          else
+            for test_file in "${staging_tests[@]}"; do
+              if is_tracked "ALWeb/AL-Web-React-Dashboard/$test_file"; then
+                staging_included=true
+                break
+              fi
+            done
+          fi
+
+          test_files=("$baseline_test")
+          if [[ "$staging_included" == 'true' ]]; then
+            if ! is_tracked "$staging_marker"; then
+              echo "Reviewed staging test files are tracked without tracked marker: $staging_marker" >&2
+              exit 1
+            fi
+            require_regular_file "$repo_root/$staging_marker"
+            for test_file in "${staging_tests[@]}"; do
+              if ! is_tracked "ALWeb/AL-Web-React-Dashboard/$test_file"; then
+                echo "Expected tracked staging test file missing from git index: ALWeb/AL-Web-React-Dashboard/$test_file" >&2
+                exit 1
+              fi
+              require_regular_file "$test_file"
+              test_files+=("$test_file")
+            done
+          fi
+
+          "${clean[@]}" node --test "${test_files[@]}"
+          "${clean[@]}" npm ci --no-audit --no-fund
+          check_dotenv
+          "${clean[@]}" \
+            VITE_API_BASE_URL=http://127.0.0.1:8000 \
+            VITE_FIREBASE_API_KEY=synthetic-ci-only \
+            VITE_FIREBASE_AUTH_DOMAIN=synthetic-ci.invalid \
+            VITE_FIREBASE_PROJECT_ID=demo-synthetic-ci \
+            VITE_FIREBASE_STORAGE_BUCKET=synthetic-ci.invalid \
+            VITE_FIREBASE_MESSAGING_SENDER_ID=000000000000 \
+            VITE_FIREBASE_APP_ID=1:000000000000:web:0000000000000000000000 \
+            npm run build
+          "${clean[@]}" node ci/verify-build.mjs "$GITHUB_SHA"
+
+      # Deployment requires a separate build with the exact verified public stage configuration.
+      - name: SYNTHETIC CI ONLY — never deploy to Firebase
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: alweb-SYNTHETIC-CI-ONLY-never-deploy-to-Firebase-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ALWeb/AL-Web-React-Dashboard/dist/
+            ALWeb/AL-Web-React-Dashboard/SHA256SUMS
