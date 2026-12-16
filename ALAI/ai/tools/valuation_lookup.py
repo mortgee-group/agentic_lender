@@ -53,6 +53,16 @@ class ValuationLookupTool(BaseTool):
         county: str,
         year_built: float,
     ) -> str:
+        prediction = self.predict(
+            bedrooms, bathrooms, floor_area, property_type, ber_rating, county, year_built
+        )
+        return f"Predicted fair value: €{prediction:,.0f} (raw={prediction:.2f})"
+
+    @staticmethod
+    def predict(
+        bedrooms: float, bathrooms: float, floor_area: float, property_type: str,
+        ber_rating: str, county: str, year_built: float,
+    ) -> float:
         # Normalise the same way clean_daft_housing_data.py does
         normalised = {
             "bedrooms": int(bedrooms),
@@ -64,5 +74,4 @@ class ValuationLookupTool(BaseTool):
             "year_built": int(year_built),
         }
         X = pd.DataFrame([normalised])[FEATURES]
-        prediction = float(_rf_model.predict(X)[0])
-        return f"Predicted fair value: €{prediction:,.0f} (raw={prediction:.2f})"
+        return float(_rf_model.predict(X)[0])

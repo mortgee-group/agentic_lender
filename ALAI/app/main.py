@@ -1,6 +1,5 @@
 # app/main.py
 import os
-import re
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
@@ -16,7 +15,8 @@ from pydantic import BaseModel, Field
 
 from config import RF_MODEL_PATH, KNN_MODEL_PATH
 from ai import ALCrew
-from ai.models import UnderwritingDecision, ValuationOutput
+from ai.crew import run_underwriting, InvalidValuation
+from ai.models import UnderwritingDecision
 from app.stress_test import StressTestRequest, StressTestResponse, run_stress_test
 
 logger = logging.getLogger(__name__)
@@ -291,6 +291,7 @@ async def underwrite(request: UnderwriteRequest):
         "term_years": request.requestedMortgageTerm,
         "asking_price": request.sellerAskingPrice,
         "property_specs": specs,
+        "loan_amount": request.requestedLoanAmount,
         "ecb_rate": ecb_rate,              # <-- inject
         "stress_test_rate": ecb_rate + 2.0, # <-- inject (CBI +2% buffer)
     }
@@ -300,9 +301,11 @@ async def underwrite(request: UnderwriteRequest):
     try:
         loop = asyncio.get_event_loop()
         result = await asyncio.wait_for(
-            loop.run_in_executor(_crew_executor, crew.kickoff, inputs),
+            loop.run_in_executor(_crew_executor, run_underwriting, crew, inputs),
             timeout=180.0,
         )
+    except InvalidValuation as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except asyncio.TimeoutError:
         raise HTTPException(status_code=504, detail="Crew deliberation timed out")
     except Exception as e:
@@ -318,20 +321,7 @@ async def underwrite(request: UnderwriteRequest):
     if len(task_outputs) >= 3:
         if task_outputs[0].pydantic is not None:
             agent_outputs["affordability"] = task_outputs[0].pydantic.model_dump()
-        valuation_task = task_outputs[1]
-        valuation = valuation_task.pydantic
-        if not isinstance(valuation, ValuationOutput):
-            raw = valuation_task.raw
-            if isinstance(raw, str):
-                raw = raw.strip()
-                fence = re.fullmatch(r"(?P<fence>`{3,})(?:json)?[ \t]*\r?\n(?P<body>.*?)\r?\n(?P=fence)", raw, re.DOTALL | re.IGNORECASE)
-                if fence:
-                    raw = fence["body"]
-            try:
-                valuation = ValuationOutput.model_validate_json(raw)
-            except ValueError as e:
-                raise HTTPException(status_code=422, detail=f"Invalid valuation agent output: {e}") from e
-        agent_outputs["valuation"] = valuation.model_dump()
+        agent_outputs["valuation"] = task_outputs[1].pydantic.model_dump()
 
         if task_outputs[2].pydantic is not None:
             mr = task_outputs[2].pydantic.model_dump()
