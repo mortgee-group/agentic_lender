@@ -10,11 +10,13 @@ import logging
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from config import RF_MODEL_PATH, KNN_MODEL_PATH
 from ai import ALCrew
-from ai.models import UnderwritingDecision, ValuationOutput
+from ai.crew import run_underwriting, InvalidValuation
+from ai.models import UnderwritingDecision
 from app.stress_test import StressTestRequest, StressTestResponse, run_stress_test
 
 logger = logging.getLogger(__name__)
@@ -24,6 +26,16 @@ knn_model = joblib.load(KNN_MODEL_PATH)
 rf_model = joblib.load(RF_MODEL_PATH)
 
 app = FastAPI(title="AL-AI Engine API")
+
+_alweb_origin = os.getenv("ALWEB_ORIGIN", "").strip()
+if _alweb_origin:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[_alweb_origin],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+        allow_credentials=False,
+    )
 
 # Thread pool for blocking CrewAI deliberation
 _crew_executor = ThreadPoolExecutor(max_workers=4)
@@ -279,6 +291,7 @@ async def underwrite(request: UnderwriteRequest):
         "term_years": request.requestedMortgageTerm,
         "asking_price": request.sellerAskingPrice,
         "property_specs": specs,
+        "loan_amount": request.requestedLoanAmount,
         "ecb_rate": ecb_rate,              # <-- inject
         "stress_test_rate": ecb_rate + 2.0, # <-- inject (CBI +2% buffer)
     }
@@ -288,9 +301,11 @@ async def underwrite(request: UnderwriteRequest):
     try:
         loop = asyncio.get_event_loop()
         result = await asyncio.wait_for(
-            loop.run_in_executor(_crew_executor, crew.kickoff, inputs),
+            loop.run_in_executor(_crew_executor, run_underwriting, crew, inputs),
             timeout=180.0,
         )
+    except InvalidValuation as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except asyncio.TimeoutError:
         raise HTTPException(status_code=504, detail="Crew deliberation timed out")
     except Exception as e:
@@ -306,19 +321,7 @@ async def underwrite(request: UnderwriteRequest):
     if len(task_outputs) >= 3:
         if task_outputs[0].pydantic is not None:
             agent_outputs["affordability"] = task_outputs[0].pydantic.model_dump()
-        try:
-            raw_valuation=task_outputs[1].raw.strip()
-
-            if raw_valuation.startswith("````"):
-                raw_valuation = raw_valuation.split("\n", 1)[1]
-                raw_valuation = raw_valuation.rsplit("````", 1)[0].strip()
-
-            valuation = ValuationOutput.model_validate_json(raw_valuation)
-            agent_outputs["valuation"] = valuation.model_dump()
-        except ValueError as e:
-                raise HTTPException(status_code=422, detail=f"Invalid valuation agent output: {e}")
-
-           
+        agent_outputs["valuation"] = task_outputs[1].pydantic.model_dump()
 
         if task_outputs[2].pydantic is not None:
             mr = task_outputs[2].pydantic.model_dump()
@@ -360,20 +363,11 @@ async def underwrite(request: UnderwriteRequest):
 # ============================================================
 @app.get("/api/v1/health")
 async def ai_health():
-    """Check Ollama reachability and cloud API key presence."""
-    ollama_ok = False
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.get("http://localhost:11434/api/tags", timeout=3.0)
-            ollama_ok = resp.status_code == 200
-    except Exception:
-        pass
-
+    """Check service status and cloud API key presence."""
     return {
-        "ollama_reachable": ollama_ok,
-    
-       # "gemini_key_set": bool(os.getenv("GEMINI_API_KEY")),
+        "status": "ok",
         "groq_key_set": bool(os.getenv("GROQ_API_KEY")),
+        "ollama_reachable": False,
     }
 
 
