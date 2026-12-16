@@ -28,9 +28,11 @@ def test_underwrite_rejects_bad_input(client):
     assert resp.status_code == 422
 
 
-@pytest.mark.parametrize("valuation_format", ["raw", "fenced", "typed", "invalid", "mismatched_fence"])
+@pytest.mark.parametrize("valuation_format", ["raw", "fenced", "typed", "invalid", "incomplete", "mismatched_fence"])
+@patch("app.main.get_ecb_main_refinancing_rate", return_value=2.65)
+@patch("ai.tools.valuation_lookup._rf_model.predict", return_value=[500000])
 @patch("app.main.ALCrew")
-def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_inputs, valuation_format):
+def test_underwrite_returns_response(mock_crew_cls, predict, _rate, client, sample_underwrite_inputs, valuation_format):
     """Mock the crew so we test endpoint wiring, not LLM latency."""
     fake_decision = UnderwritingDecision(
         decision="DECLINE",
@@ -60,6 +62,8 @@ def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_in
     task1.raw = json.dumps(expected_valuation)
     if valuation_format == "fenced":
         task1.raw = f"  ```json\n{task1.raw}\n```  "
+    elif valuation_format == "incomplete":
+        task1.raw = json.dumps({"notes": "No figures", "collateral_risk": "Low"})
     elif valuation_format == "mismatched_fence":
         task1.raw = f"````json\n{task1.raw}\n```"
     elif valuation_format in ("typed", "invalid"):
@@ -80,7 +84,10 @@ def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_in
     mock_crew.kickoff.return_value = mock_result
 
     resp = client.post("/api/v1/ai/underwrite", json=sample_underwrite_inputs)
-    if valuation_format in ("invalid", "mismatched_fence"):
+    predict.assert_called_once()
+    assert predict.call_args.args[0].iloc[0]["property_type"] == "Detached"
+    expected_valuation.update(predicted_value=500000, overvaluation_pct=4, ltv=88)
+    if valuation_format in ("invalid", "incomplete", "mismatched_fence"):
         assert resp.status_code == 422
         assert "Invalid valuation agent output" in resp.json()["detail"]
         return
@@ -90,7 +97,7 @@ def test_underwrite_returns_response(mock_crew_cls, client, sample_underwrite_in
     assert body["applicationId"] == "APP-001"
     assert body["borrowerId"] == "firebase_uid_123"
     assert body["decision"] == "DECLINE"
-    assert body["ltv"] == 86.36
+    assert body["ltv"] == body["estimatedLTV"] == 88
     assert body["dti"] == 45.06
     assert body["risk_rating"] == 4
     assert body["conditions"] == ["Increase deposit to €187,500"]
