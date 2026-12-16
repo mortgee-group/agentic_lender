@@ -26,6 +26,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name=".data.ocr.PayslipCaptureFileProvider"
+            android:authorities="${applicationId}.payslip_capture"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/payslip_capture_paths" />
+        </provider>
     </application>
 
 </manifest>

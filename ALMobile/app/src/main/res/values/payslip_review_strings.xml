@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="payslip_review_title">Review payslip</string>
+    <string name="payslip_review_gross_pay_label">Gross pay (period)</string>
+    <string name="payslip_review_total_deductions_label">Total deductions (period)</string>
+    <string name="payslip_review_deductions_not_debt">Payslip deductions are not existing household debt.</string>
+    <string name="payslip_review_pay_frequency_label">Pay frequency</string>
+    <string name="payslip_review_estimated_annual_gross_label">Estimated annual gross pay</string>
+    <string name="payslip_review_not_found">Not found</string>
+    <string name="payslip_review_frequency_weekly">Weekly</string>
+    <string name="payslip_review_frequency_fortnightly">Fortnightly</string>
+    <string name="payslip_review_frequency_four_weekly">Four-weekly</string>
+    <string name="payslip_review_frequency_monthly">Monthly</string>
+    <string name="payslip_review_estimate_disclaimer">Only use this estimate if it represents your household’s annual gross income. You can edit it in the form.</string>
+    <string name="payslip_review_use_estimate">Use estimate</string>
+    <string name="payslip_review_keep_manual_entry">Keep manual entry</string>
+    <string name="payslip_scan_action">Scan payslip</string>
+    <string name="payslip_review_reading">Reading payslip…</string>
+    <string name="payslip_camera_error">Couldn’t open the camera. You can enter your annual gross income manually.</string>
+    <string name="payslip_review_failed">Couldn’t read this payslip. You can enter your annual gross income manually.</string>
+</resources>
