@@ -33,15 +33,31 @@ fun LoanApplicationRoute(
         if (showDiscardDialog) {
             showDiscardDialog = false
         }
-        AuthenticatedLandingScreen(
-            authenticatedState = authenticatedState,
-            onSignOut = onSignOut,
-            onStartLoanApplication = {
-                showDiscardDialog = false
-                viewModel.open(key)
-            },
-            modifier = modifier,
-        )
+        val statusViewModel: ApplicationStatusViewModel = hiltViewModel()
+        val openOwner by statusViewModel.openOwner.collectAsStateWithLifecycle()
+        if (openOwner == key) {
+            val statuses by statusViewModel.state.collectAsStateWithLifecycle()
+            val close = { statusViewModel.close(key) }
+
+            BackHandler(onBack = close)
+            ApplicationStatusScreen(
+                state = statuses.takeIf { it.owner == key } ?: ApplicationStatusUiState.Loading(key),
+                onRetry = { statusViewModel.load(key) },
+                onBack = close,
+                modifier = modifier,
+            )
+        } else {
+            AuthenticatedLandingScreen(
+                authenticatedState = authenticatedState,
+                onSignOut = onSignOut,
+                onStartLoanApplication = {
+                    showDiscardDialog = false
+                    viewModel.open(key)
+                },
+                onViewApplicationStatuses = { statusViewModel.open(key) },
+                modifier = modifier,
+            )
+        }
     } else {
         if (state.phase != LoanPhase.EDITING && showDiscardDialog) {
             showDiscardDialog = false
