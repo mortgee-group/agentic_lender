@@ -41,8 +41,14 @@ name: Mobile CI and delivery
 on:
   pull_request:
     branches: [main]
+    paths:
+      - 'ALMobile/**'
+      - '.github/workflows/mobile.yml'
   push:
     branches: [main]
+    paths:
+      - 'ALMobile/**'
+      - '.github/workflows/mobile.yml'
   workflow_dispatch:
 
 permissions:

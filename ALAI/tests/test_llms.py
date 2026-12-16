@@ -4,6 +4,8 @@ import pytest
 #from ai.llms import get_cloud_llm_openai
 from ai.llms import get_cloud_llm_gemini, get_cloud_llm_groq, get_local_llm
 
+pytestmark = pytest.mark.live_provider
+
 
 # @pytest.mark.skipif(
 #     not os.getenv("OPENAI_API_KEY"),

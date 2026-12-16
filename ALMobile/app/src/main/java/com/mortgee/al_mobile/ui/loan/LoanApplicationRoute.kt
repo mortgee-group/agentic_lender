@@ -1,13 +1,22 @@
 package com.mortgee.al_mobile.ui.loan
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mortgee.al_mobile.data.session.SessionState
 import com.mortgee.al_mobile.ui.landing.AuthenticatedLandingScreen
+
+internal fun LoanDraft.hasUnsavedChanges(): Boolean =
+    hasDebt != null || values.values.any { it.isNotBlank() }
 
 @Composable
 fun LoanApplicationRoute(
@@ -18,18 +27,45 @@ fun LoanApplicationRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val key = authenticatedState.key
+    var showDiscardDialog by rememberSaveable(key) { mutableStateOf(false) }
 
     if (state.phase == LoanPhase.CLOSED || state.owner != key) {
+        if (showDiscardDialog) {
+            showDiscardDialog = false
+        }
         AuthenticatedLandingScreen(
             authenticatedState = authenticatedState,
             onSignOut = onSignOut,
-            onStartLoanApplication = { viewModel.open(key) },
+            onStartLoanApplication = {
+                showDiscardDialog = false
+                viewModel.open(key)
+            },
             modifier = modifier,
         )
     } else {
+        if (state.phase != LoanPhase.EDITING && showDiscardDialog) {
+            showDiscardDialog = false
+        }
+
         val handleBack: () -> Unit = {
-            if (state.phase != LoanPhase.SENDING) {
-                viewModel.close(key)
+            when (state.phase) {
+                LoanPhase.SENDING -> Unit
+                LoanPhase.EDITING -> {
+                    if (state.draft.hasUnsavedChanges()) {
+                        showDiscardDialog = true
+                    } else {
+                        showDiscardDialog = false
+                        viewModel.close(key)
+                    }
+                }
+                LoanPhase.RECEIPT,
+                LoanPhase.UNCONFIRMED,
+                LoanPhase.DENIED,
+                -> {
+                    showDiscardDialog = false
+                    viewModel.close(key)
+                }
+                else -> Unit
             }
         }
 
@@ -43,5 +79,30 @@ fun LoanApplicationRoute(
             onBack = handleBack,
             modifier = modifier,
         )
+
+        if (showDiscardDialog && state.phase == LoanPhase.EDITING) {
+            AlertDialog(
+                onDismissRequest = { showDiscardDialog = false },
+                title = { Text(text = "Leave this application?") },
+                text = { Text(text = "Your entries will be lost if you leave now.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDiscardDialog = false
+                            viewModel.close(key)
+                        },
+                    ) {
+                        Text(text = "Discard and leave")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showDiscardDialog = false },
+                    ) {
+                        Text(text = "Keep editing")
+                    }
+                },
+            )
+        }
     }
 }

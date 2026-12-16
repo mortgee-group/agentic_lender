@@ -1,5 +1,6 @@
 # app/main.py
 import os
+import re
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
@@ -10,6 +11,7 @@ import logging
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from config import RF_MODEL_PATH, KNN_MODEL_PATH
@@ -24,6 +26,16 @@ knn_model = joblib.load(KNN_MODEL_PATH)
 rf_model = joblib.load(RF_MODEL_PATH)
 
 app = FastAPI(title="AL-AI Engine API")
+
+_alweb_origin = os.getenv("ALWEB_ORIGIN", "").strip()
+if _alweb_origin:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[_alweb_origin],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+        allow_credentials=False,
+    )
 
 # Thread pool for blocking CrewAI deliberation
 _crew_executor = ThreadPoolExecutor(max_workers=4)
@@ -306,19 +318,20 @@ async def underwrite(request: UnderwriteRequest):
     if len(task_outputs) >= 3:
         if task_outputs[0].pydantic is not None:
             agent_outputs["affordability"] = task_outputs[0].pydantic.model_dump()
-        try:
-            raw_valuation=task_outputs[1].raw.strip()
-
-            if raw_valuation.startswith("````"):
-                raw_valuation = raw_valuation.split("\n", 1)[1]
-                raw_valuation = raw_valuation.rsplit("````", 1)[0].strip()
-
-            valuation = ValuationOutput.model_validate_json(raw_valuation)
-            agent_outputs["valuation"] = valuation.model_dump()
-        except ValueError as e:
-                raise HTTPException(status_code=422, detail=f"Invalid valuation agent output: {e}")
-
-           
+        valuation_task = task_outputs[1]
+        valuation = valuation_task.pydantic
+        if not isinstance(valuation, ValuationOutput):
+            raw = valuation_task.raw
+            if isinstance(raw, str):
+                raw = raw.strip()
+                fence = re.fullmatch(r"(?P<fence>`{3,})(?:json)?[ \t]*\r?\n(?P<body>.*?)\r?\n(?P=fence)", raw, re.DOTALL | re.IGNORECASE)
+                if fence:
+                    raw = fence["body"]
+            try:
+                valuation = ValuationOutput.model_validate_json(raw)
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=f"Invalid valuation agent output: {e}") from e
+        agent_outputs["valuation"] = valuation.model_dump()
 
         if task_outputs[2].pydantic is not None:
             mr = task_outputs[2].pydantic.model_dump()
@@ -360,20 +373,11 @@ async def underwrite(request: UnderwriteRequest):
 # ============================================================
 @app.get("/api/v1/health")
 async def ai_health():
-    """Check Ollama reachability and cloud API key presence."""
-    ollama_ok = False
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.get("http://localhost:11434/api/tags", timeout=3.0)
-            ollama_ok = resp.status_code == 200
-    except Exception:
-        pass
-
+    """Check service status and cloud API key presence."""
     return {
-        "ollama_reachable": ollama_ok,
-    
-       # "gemini_key_set": bool(os.getenv("GEMINI_API_KEY")),
+        "status": "ok",
         "groq_key_set": bool(os.getenv("GROQ_API_KEY")),
+        "ollama_reachable": False,
     }
 
 

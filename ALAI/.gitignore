@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+ml/model/*.joblib
+.venv/
+workdir/
+skills/
