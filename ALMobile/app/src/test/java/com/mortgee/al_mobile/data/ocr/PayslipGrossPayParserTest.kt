@@ -138,7 +138,6 @@ class PayslipGrossPayParserTest {
             "Gross Pay: -€2540.10",
             "Gross Pay: +2540.10",
             "Gross Pay: $2,540.10",
-            "Gross Pay: 2,540.10€",
             "Gross Pay: €2,540.10 monthly",
         )
 
@@ -260,6 +259,138 @@ class PayslipGrossPayParserTest {
         )
 
         for (line in invalidLines) {
+            assertNull("Expected null for: $line", PayslipGrossPayParser.parseTotalDeductions(line))
+        }
+    }
+
+    @Test
+    fun parsesEurAndTrailingEuroVariantsForGrossPayAndTotalDeductions() {
+        val syntheticPayslip = """
+            Synthetic Employer Ltd
+            Pay Period: Monthly
+            YTD Gross Pay: 51,006.00 EUR
+            Gross Pay YTD: 51,006.00 EUR
+            YTD Total Deductions: 10,203.00 EUR
+            Total Deductions YTD: 10,203.00 EUR
+            Gross Pay: 4250.50 EUR
+            Total Deductions: 850.25 EUR
+            Net Pay: 3400.25 EUR
+        """.trimIndent()
+
+        assertEquals(
+            BigDecimal("4250.50"),
+            PayslipGrossPayParser.parse(syntheticPayslip),
+        )
+        assertEquals(
+            BigDecimal("850.25"),
+            PayslipGrossPayParser.parseTotalDeductions(syntheticPayslip),
+        )
+
+        val validGrossPayCases = listOf(
+            "Gross Pay: 4250.50 EUR" to BigDecimal("4250.50"),
+            "Gross Pay: 4,250.50 EUR" to BigDecimal("4250.50"),
+            "Gross Pay: 4250.50EUR" to BigDecimal("4250.50"),
+            "Gross Pay: 4250.50 eur" to BigDecimal("4250.50"),
+            "Gross Pay: 4250.50eur" to BigDecimal("4250.50"),
+            "Gross Pay: 4250.50\tEur" to BigDecimal("4250.50"),
+            "Gross Pay: EUR 4250.50" to BigDecimal("4250.50"),
+            "Gross Pay: eur\t4,250.50" to BigDecimal("4250.50"),
+            "Gross Pay: Eur 4250.50" to BigDecimal("4250.50"),
+            "Gross Pay: € 2,540.10" to BigDecimal("2540.10"),
+            "Gross Pay: 2,540.10€" to BigDecimal("2540.10"),
+            "Gross Pay: 2,540.10 €" to BigDecimal("2540.10"),
+            "Gross Pay: 2,540.10\t€" to BigDecimal("2540.10"),
+        )
+
+        for ((line, expected) in validGrossPayCases) {
+            assertEquals("Expected $expected for: $line", expected, PayslipGrossPayParser.parse(line))
+        }
+
+        val validDeductionsCases = listOf(
+            "Total Deductions: 850.25 EUR" to BigDecimal("850.25"),
+            "Total Deductions: 850.25EUR" to BigDecimal("850.25"),
+            "Total Deductions: 850.25 eur" to BigDecimal("850.25"),
+            "Total Deductions: 850.25eur" to BigDecimal("850.25"),
+            "Total Deductions: EUR 850.25" to BigDecimal("850.25"),
+            "Total Deductions: eur\t1,850.25" to BigDecimal("1850.25"),
+            "Total Deductions: € 850.25" to BigDecimal("850.25"),
+            "Total Deductions: 850.25€" to BigDecimal("850.25"),
+            "Total Deductions: 850.25 €" to BigDecimal("850.25"),
+        )
+
+        for ((line, expected) in validDeductionsCases) {
+            assertEquals(
+                "Expected $expected for: $line",
+                expected,
+                PayslipGrossPayParser.parseTotalDeductions(line),
+            )
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedEurFormsMalformedGroupingCentsAndMixedOrForeignMarkers() {
+        val invalidGrossPayLines = listOf(
+            "Gross Pay: EUR4250.50",
+            "Gross Pay: eur4,250.50",
+            "Gross Pay:EUR4250.50",
+            "Gross Pay: 1,23.45 EUR",
+            "Gross Pay: 1234,567.89 EUR",
+            "Gross Pay: 4250.5 EUR",
+            "Gross Pay: 4250.500 EUR",
+            "Gross Pay: 4250 EUR",
+            "Gross Pay: 4250. EUR",
+            "Gross Pay: .50 EUR",
+            "Gross Pay: 4.250,50 EUR",
+            "Gross Pay: EUR 4250.5",
+            "Gross Pay: EUR 1,23.45",
+            "Gross Pay: -4250.50 EUR",
+            "Gross Pay: EUR -4250.50",
+            "Gross Pay: €4250.50 EUR",
+            "Gross Pay: € 4250.50 €",
+            "Gross Pay: EUR 4250.50 EUR",
+            "Gross Pay: EUR 4250.50 €",
+            "Gross Pay: €€4250.50",
+            "Gross Pay: € EUR 4250.50",
+            "Gross Pay: EUR €4250.50",
+            "Gross Pay: EUR EUR 4250.50",
+            "Gross Pay: 4250.50 EUR EUR",
+            "Gross Pay: 4250.50 € €",
+            "Gross Pay: 4250.50 EUR €",
+            "Gross Pay: 4250.50 € EUR",
+            "Gross Pay: 4250.50€EUR",
+            "Gross Pay: EUR",
+            "Gross Pay: 4250.50 USD",
+            "Gross Pay: USD 4250.50",
+            "Gross Pay: £4250.50",
+            "Gross Pay: 4250.50 GBP",
+            "Gross Pay: GBP 4250.50",
+            "Gross Pay: 4250.50 EURO",
+            "Gross Pay: EURO 4250.50",
+            "Gross Pay: 4250.50 EUR monthly",
+            "Gross Pay: EUR 4250.50 monthly",
+        )
+
+        for (line in invalidGrossPayLines) {
+            assertNull("Expected null for: $line", PayslipGrossPayParser.parse(line))
+        }
+
+        val invalidDeductionsLines = listOf(
+            "Total Deductions: EUR850.25",
+            "Total Deductions: eur850.25",
+            "Total Deductions: 1,23.45 EUR",
+            "Total Deductions: 850.2 EUR",
+            "Total Deductions: 850 EUR",
+            "Total Deductions: €850.25 EUR",
+            "Total Deductions: EUR 850.25 €",
+            "Total Deductions: EUR 850.25 EUR",
+            "Total Deductions: 850.25 € €",
+            "Total Deductions: 850.25 USD",
+            "Total Deductions: GBP 850.25",
+            "Total Deductions: £850.25",
+            "Total Deductions: 850.25 EUR monthly",
+        )
+
+        for (line in invalidDeductionsLines) {
             assertNull("Expected null for: $line", PayslipGrossPayParser.parseTotalDeductions(line))
         }
     }

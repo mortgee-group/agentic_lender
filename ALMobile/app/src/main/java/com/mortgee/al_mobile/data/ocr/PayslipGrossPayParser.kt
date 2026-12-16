@@ -3,7 +3,9 @@ package com.mortgee.al_mobile.data.ocr
 import java.math.BigDecimal
 
 object PayslipGrossPayParser {
-    private const val MONEY_AMOUNT_PATTERN = """(?:€\h*)?((?:[1-9]\d{0,2}(?:,\d{3})+|\d+)\.\d{2})"""
+    private const val AMOUNT_PATTERN = """(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)\.\d{2}"""
+    private const val MONEY_AMOUNT_PATTERN =
+        """(?:(?:€\h*|eur\h+)($AMOUNT_PATTERN)|($AMOUNT_PATTERN)(?:\h*(?:eur|€))?)"""
 
     private class LabelMatchers(labelPattern: String) {
         val ytdRowRegex = Regex(
@@ -43,7 +45,8 @@ object PayslipGrossPayParser {
                 return null
             }
             val match = matchers.currentLineRegex.matchEntire(line) ?: return null
-            val normalizedAmount = match.groupValues[1].replace(",", "")
+            val rawAmount = match.groupValues[1].ifEmpty { match.groupValues[2] }
+            val normalizedAmount = rawAmount.replace(",", "")
             parsedAmount = BigDecimal(normalizedAmount)
         }
 

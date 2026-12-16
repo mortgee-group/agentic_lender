@@ -43,7 +43,7 @@ internal fun PayslipReviewDialog(
     modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
-    val appLocale = ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.getDefault()
+    val appLocale = ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.ROOT
     val notFoundText = stringResource(R.string.payslip_review_not_found)
 
     val grossPayDisplay = result.grossPay?.let { formatEurAmount(it, appLocale) } ?: notFoundText
