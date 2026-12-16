@@ -14,4 +14,7 @@
     <string name="application_status_closed">Closed</string>
     <string name="application_status_rejected">Not approved</string>
     <string name="application_status_unknown">Status unavailable</string>
+    <string name="application_status_ltv">Loan-to-value (LTV): %1$s</string>
+    <string name="application_status_dti">Debt-to-income (DTI): %1$s</string>
+    <string name="application_status_not_available">Not available yet</string>
 </resources>

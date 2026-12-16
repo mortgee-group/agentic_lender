@@ -20,11 +20,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
+import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +37,14 @@ fun ApplicationStatusScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
+    val percent = remember(locale) {
+        NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 2 }
+    }
+    val unavailable = stringResource(R.string.application_status_not_available)
+    fun formatRatio(points: Double?): String =
+        points?.let { percent.format(it / 100.0) } ?: unavailable
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -85,6 +96,14 @@ fun ApplicationStatusScreen(
                                     stringResource(R.string.application_status_id, row.applicationId),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    stringResource(R.string.application_status_ltv, formatRatio(row.estimatedLtv)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    stringResource(R.string.application_status_dti, formatRatio(row.dti)),
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
