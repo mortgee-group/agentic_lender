@@ -1,0 +1,17 @@
+<resources>
+    <string name="application_status_view">View applications</string>
+    <string name="application_status_title">Your applications</string>
+    <string name="application_status_back">Back</string>
+    <string name="application_status_loading">Loading applications…</string>
+    <string name="application_status_empty">No applications yet</string>
+    <string name="application_status_error">We couldn’t load your applications.</string>
+    <string name="application_status_retry">Retry</string>
+    <string name="application_status_id">Application ID: %1$s</string>
+    <string name="application_status_submitted">Submitted</string>
+    <string name="application_status_reviewed">AI review complete</string>
+    <string name="application_status_approved">Approved</string>
+    <string name="application_status_funded">Funded</string>
+    <string name="application_status_closed">Closed</string>
+    <string name="application_status_rejected">Not approved</string>
+    <string name="application_status_unknown">Status unavailable</string>
+</resources>

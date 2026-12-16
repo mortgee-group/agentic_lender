@@ -29,10 +29,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.model.BackendRole
 import com.mortgee.al_mobile.data.session.SessionKey
 import com.mortgee.al_mobile.data.session.SessionState
@@ -53,6 +55,7 @@ fun AuthenticatedLandingScreen(
     authenticatedState: SessionState.Authenticated? = null,
     onSignOut: (() -> Unit)? = null,
     onStartLoanApplication: (() -> Unit)? = null,
+    onViewApplicationStatuses: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -114,29 +117,25 @@ fun AuthenticatedLandingScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    if (authenticatedState?.role == BackendRole.BORROWER && onStartLoanApplication != null) {
-                        Spacer(modifier = Modifier.height(24.dp))
-
-                        Button(
-                            onClick = onStartLoanApplication,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(text = "Apply for a mortgage")
+                    val borrower = authenticatedState?.role == BackendRole.BORROWER
+                    Column(
+                        modifier = Modifier.padding(top = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (borrower && onStartLoanApplication != null) {
+                            Button(onClick = onStartLoanApplication, modifier = Modifier.fillMaxWidth()) {
+                                Text(text = "Apply for a mortgage")
+                            }
                         }
-
+                        if (borrower && onViewApplicationStatuses != null) {
+                            Button(onClick = onViewApplicationStatuses, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.application_status_view))
+                            }
+                        }
                         if (onSignOut != null) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    } else if (onSignOut != null) {
-                        Spacer(modifier = Modifier.height(24.dp))
-                    }
-
-                    if (onSignOut != null) {
-                        Button(
-                            onClick = onSignOut,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(text = "Sign Out")
+                            Button(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+                                Text(text = "Sign Out")
+                            }
                         }
                     }
                 }
@@ -224,6 +223,7 @@ fun AuthenticatedLandingScreenBorrowerPreview() {
             ),
             onSignOut = {},
             onStartLoanApplication = {},
+            onViewApplicationStatuses = {},
         )
     }
 }

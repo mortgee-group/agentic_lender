@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mortgee.al_mobile.data.model.BackendRole
 import com.mortgee.al_mobile.data.session.SessionKey
@@ -88,5 +89,29 @@ class LoanLandingActionTest {
         assertEquals(0, composeRule.onAllNodesWithText("Apply for a mortgage").fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Session Established").assertIsDisplayed()
         assertEquals(1, startLoanCount)
+    }
+
+    @Test
+    fun onlyBorrowerWithCallbackCanViewApplications() {
+        var calls = 0
+        var session by mutableStateOf<SessionState.Authenticated?>(syntheticSession(BackendRole.BORROWER))
+        var callback by mutableStateOf<(() -> Unit)?>(null)
+        composeRule.setContent {
+            AuthenticatedLandingScreen(
+                authenticatedState = session,
+                onViewApplicationStatuses = callback,
+            )
+        }
+
+        val action = composeRule.onNodeWithText("View applications")
+        action.assertDoesNotExist()
+        composeRule.runOnIdle { callback = { calls++ } }
+        action.performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, calls) }
+
+        for (role in listOf(BackendRole.BROKER, BackendRole.UNDERWRITER, null)) {
+            composeRule.runOnIdle { session = role?.let { syntheticSession(it) } }
+            action.assertDoesNotExist()
+        }
     }
 }
