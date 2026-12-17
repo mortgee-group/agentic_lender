@@ -386,16 +386,6 @@ fun LoanApplicationRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val key = authenticatedState.key
-    val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
-    val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
-    val showDiscardDialogState = rememberSaveable(key) { mutableStateOf(false) }
-    var showDiscardDialog by showDiscardDialogState
-
-    LaunchedEffect(activePayslipFlow, key, isEditingOwnDraft) {
-        if (activePayslipFlow != null && !isEditingOwnDraft) {
-            activePayslipFlow.abandon(key)
-        }
-    }
 
     val localThreadEnabled = sessionOwner != null &&
         onConversationAuthorized == null &&
@@ -430,6 +420,17 @@ fun LoanApplicationRoute(
     val isLoanFormOpen = state.phase != LoanPhase.CLOSED && state.owner == key
     val isBorrower = authenticatedState.role == BackendRole.BORROWER &&
         (sessionOwner == null || liveBorrowerKey == key)
+
+    val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
+    val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
+    val showDiscardDialogState = rememberSaveable(key) { mutableStateOf(false) }
+    var showDiscardDialog by showDiscardDialogState
+
+    LaunchedEffect(activePayslipFlow, key, isEditingOwnDraft) {
+        if (activePayslipFlow != null && !isEditingOwnDraft) {
+            activePayslipFlow.abandon(key)
+        }
+    }
 
     LaunchedEffect(
         contactsLifecycleViewModel,
