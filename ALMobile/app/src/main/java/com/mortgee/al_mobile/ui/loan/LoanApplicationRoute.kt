@@ -386,7 +386,6 @@ fun LoanApplicationRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val key = authenticatedState.key
-    val isBorrower = authenticatedState.role == BackendRole.BORROWER
     val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
     val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
     val showDiscardDialogState = rememberSaveable(key) { mutableStateOf(false) }
