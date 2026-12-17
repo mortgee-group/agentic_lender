@@ -1,5 +1,6 @@
 package com.mortgee.al_mobile.data.network
 
+import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import retrofit2.Response
 import retrofit2.http.GET
@@ -10,6 +11,8 @@ data class ApplicationStatusDto(
     val applicationId: String,
     val lifecycleStatus: String,
     val underwriterDecision: String? = null,
+    @Json(name = "estimatedLTV") val estimatedLtv: Double? = null,
+    @Json(name = "DTI") val dti: Double? = null,
 )
 
 interface ApplicationStatusApi {
