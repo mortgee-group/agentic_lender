@@ -5,7 +5,7 @@ import re
 from crewai import Agent, Crew, Process, Task
 from crewai.project import CrewBase, agent, crew, task
 
-from ai.llms import get_cloud_llm_groq
+from ai.llms import get_cloud_llm_groq, get_local_llm
 from ai.tools import ValuationLookupTool
 from ai.models import UnderwritingDecision, AffordabilityOutput, ValuationOutput, MarketResearchOutput
 
@@ -59,7 +59,7 @@ class ALCrew:
                     "of experience in mortgage lending."
                 ),
             },
-            llm=get_cloud_llm_groq(),
+            llm=get_local_llm(),
             verbose=True,
         )
 
