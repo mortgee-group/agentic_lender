@@ -16,6 +16,7 @@ import com.mortgee.al_mobile.data.session.SessionState
 import com.mortgee.al_mobile.ui.catalogue.PropertyCatalogueRoute
 import com.mortgee.al_mobile.ui.detail.PropertyDetailRoute
 import com.mortgee.al_mobile.ui.landing.AuthenticatedLandingRoute
+import com.mortgee.al_mobile.ui.loan.rememberPayslipCameraFlow
 import com.mortgee.al_mobile.ui.register.RegisterMode
 import com.mortgee.al_mobile.ui.register.RegisterRoute
 import com.mortgee.al_mobile.ui.signin.SignInRoute
@@ -167,6 +168,11 @@ fun AppNavigation(
     }
 
     val authenticatedState = currentSessionState as? SessionState.Authenticated
+    val payslipCameraFlow = if (sessionOwner != null) {
+        rememberPayslipCameraFlow(authenticatedState = authenticatedState)
+    } else {
+        null
+    }
     val initialDestination = authenticatedState?.let {
         NavigationConfig.getDestinationForRole(it.role)
     }
@@ -192,6 +198,7 @@ fun AppNavigation(
                         authenticatedState = authenticatedState,
                         sessionOwner = sessionOwner,
                         onSignOut = handleSignOut,
+                        payslipCameraFlow = payslipCameraFlow,
                         modifier = modifier
                     )
                 }

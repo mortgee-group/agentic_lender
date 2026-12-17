@@ -1,0 +1,47 @@
+name: WhatsApp notifier checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/whatsapp-notifier-checks.yml'
+      - '.github/workflows/whatsapp-pr.yml'
+      - '.github/scripts/android_review_reservation.py'
+      - '.github/scripts/test_android_review_reservation.py'
+      - '.github/scripts/load_android_review_evidence.py'
+      - '.github/scripts/test_load_android_review_evidence.py'
+      - '.github/scripts/notify_android_review.py'
+      - '.github/scripts/test_notify_android_review.py'
+      - '.github/scripts/run_android_review_notifier.py'
+      - '.github/scripts/test_run_android_review_notifier.py'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Run mocked tests without network access
+        shell: bash
+        run: |
+          # Discovery runs from an isolated copy of only the reviewed notifier suite.
+          [[ ! -L .github/scripts ]]
+          suite=$(mktemp -d)
+          trap 'rm -rf -- "$suite"' EXIT
+          mkdir -p "$suite/.github/scripts"
+          for name in android_review_reservation load_android_review_evidence notify_android_review run_android_review_notifier; do
+            for source in ".github/scripts/$name.py" ".github/scripts/test_$name.py"; do
+              [[ -f "$source" && ! -L "$source" ]]
+              cp -- "$source" "$suite/.github/scripts/"
+            done
+          done
+          cd "$suite"
+          # Drop privileges, capabilities and all ambient environment before running PR code.
+          sudo -n /usr/bin/unshare --net -- \
+            /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --no-new-privs \
+            --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+            /usr/bin/env -i /usr/bin/python3 -B -E -S -m unittest discover -s .github/scripts

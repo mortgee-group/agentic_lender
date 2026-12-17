@@ -25,7 +25,10 @@ def test_verified_valuation_reaches_strategist_without_tools(crew_inputs):
         def call(self, *args, **kwargs):
             pytest.fail("Unexpected provider call")
 
-    with patch("ai.crew.get_cloud_llm_groq", return_value=OfflineLLM(model="offline")):
+    with (
+        patch("ai.crew.get_cloud_llm_groq", return_value=OfflineLLM(model="offline")),
+        patch("ai.crew.get_local_llm", return_value=OfflineLLM(model="offline")),
+    ):
         crew = ALCrew().crew()
     valuation = crew.tasks[1]
     assert not valuation.tools and not valuation.agent.tools

@@ -30,6 +30,7 @@ import com.mortgee.al_mobile.data.model.BackendRole
 import com.mortgee.al_mobile.data.network.ConversationType
 import com.mortgee.al_mobile.data.session.SessionKey
 import com.mortgee.al_mobile.data.session.SessionOwner
+import com.mortgee.al_mobile.data.model.LoanField
 import com.mortgee.al_mobile.data.session.SessionState
 import com.mortgee.al_mobile.ui.landing.AuthenticatedLandingScreen
 import com.mortgee.al_mobile.ui.messaging.AuthorizedConversationSelection
@@ -381,10 +382,21 @@ fun LoanApplicationRoute(
     viewModel: LoanApplicationViewModel = hiltViewModel(),
     sessionOwner: SessionOwner? = null,
     onConversationAuthorized: ((AuthorizedConversationSelection) -> Unit)? = null,
+    payslipCameraFlow: PayslipCameraFlow? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val key = authenticatedState.key
-    var showDiscardDialog by rememberSaveable(key) { mutableStateOf(false) }
+    val isBorrower = authenticatedState.role == BackendRole.BORROWER
+    val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
+    val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
+    val showDiscardDialogState = rememberSaveable(key) { mutableStateOf(false) }
+    var showDiscardDialog by showDiscardDialogState
+
+    LaunchedEffect(activePayslipFlow, key, isEditingOwnDraft) {
+        if (activePayslipFlow != null && !isEditingOwnDraft) {
+            activePayslipFlow.abandon(key)
+        }
+    }
 
     val localThreadEnabled = sessionOwner != null &&
         onConversationAuthorized == null &&
@@ -573,6 +585,7 @@ fun LoanApplicationRoute(
                 onSignOut = onSignOut,
                 onStartLoanApplication = {
                     showDiscardDialog = false
+                    activePayslipFlow?.abandon(key)
                     viewModel.open(key)
                 },
                 onViewApplicationStatuses = { statusViewModel.open(key) },
@@ -584,6 +597,22 @@ fun LoanApplicationRoute(
             showDiscardDialog = false
         }
 
+        val reviewState = activePayslipFlow?.reviewState?.collectAsStateWithLifecycle()?.value
+            ?: PayslipReviewState.Idle
+        val payslipScanUiState = if (isEditingOwnDraft && activePayslipFlow != null) {
+            when {
+                reviewState is PayslipReviewState.Reading && reviewState.owner == key ->
+                    PayslipScanUiState.Reading
+                reviewState is PayslipReviewState.Failed && reviewState.owner == key ->
+                    PayslipScanUiState.AnalysisFailed
+                activePayslipFlow.cameraErrorOwner == key ->
+                    PayslipScanUiState.CameraError
+                else -> PayslipScanUiState.Idle
+            }
+        } else {
+            PayslipScanUiState.Idle
+        }
+
         val handleBack: () -> Unit = {
             when (state.phase) {
                 LoanPhase.SENDING -> Unit
@@ -592,6 +621,7 @@ fun LoanApplicationRoute(
                         showDiscardDialog = true
                     } else {
                         showDiscardDialog = false
+                        activePayslipFlow?.abandon(key)
                         viewModel.close(key)
                     }
                 }
@@ -600,6 +630,7 @@ fun LoanApplicationRoute(
                 LoanPhase.DENIED,
                 -> {
                     showDiscardDialog = false
+                    activePayslipFlow?.abandon(key)
                     viewModel.close(key)
                 }
                 else -> Unit
@@ -612,9 +643,18 @@ fun LoanApplicationRoute(
             state = state,
             onEdit = { field, text -> viewModel.edit(key, field, text) },
             onDebt = { yes -> viewModel.chooseDebt(key, yes) },
-            onSubmit = { viewModel.submit(key) },
+            onSubmit = {
+                activePayslipFlow?.abandon(key)
+                viewModel.submit(key)
+            },
             onBack = handleBack,
             modifier = modifier,
+            onScanPayslip = if (activePayslipFlow != null && isEditingOwnDraft) {
+                { activePayslipFlow.startScan(key) }
+            } else {
+                null
+            },
+            payslipScanUiState = payslipScanUiState,
         )
 
         if (showDiscardDialog && state.phase == LoanPhase.EDITING) {
@@ -626,6 +666,7 @@ fun LoanApplicationRoute(
                     TextButton(
                         onClick = {
                             showDiscardDialog = false
+                            activePayslipFlow?.abandon(key)
                             viewModel.close(key)
                         },
                     ) {
@@ -637,6 +678,43 @@ fun LoanApplicationRoute(
                         onClick = { showDiscardDialog = false },
                     ) {
                         Text(text = "Keep editing")
+                    }
+                },
+            )
+        }
+
+        if (
+            !showDiscardDialog &&
+            activePayslipFlow != null &&
+            isEditingOwnDraft &&
+            reviewState is PayslipReviewState.Ready &&
+            reviewState.owner == key
+        ) {
+            val expectedReady = reviewState
+            PayslipReviewDialog(
+                result = expectedReady.result,
+                onApplyEstimate = { amount ->
+                    val latest = viewModel.state.value
+                    val expectedEstimate = expectedReady.result.annualGrossEstimate
+                        ?.takeIf { it.signum() > 0 }
+                    if (
+                        !showDiscardDialogState.value &&
+                        latest.owner == key &&
+                        latest.phase == LoanPhase.EDITING &&
+                        expectedEstimate != null &&
+                        amount == expectedEstimate
+                    ) {
+                        val consumed = activePayslipFlow.consumeReady(key, expectedReady)
+                        val consumedEstimate = consumed?.annualGrossEstimate
+                            ?.takeIf { it.signum() > 0 }
+                        if (consumedEstimate != null) {
+                            viewModel.edit(key, LoanField.INCOME, consumedEstimate.toPlainString())
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (!showDiscardDialogState.value) {
+                        activePayslipFlow.consumeReady(key, expectedReady)
                     }
                 },
             )
