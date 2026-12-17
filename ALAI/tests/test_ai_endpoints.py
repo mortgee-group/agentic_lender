@@ -13,12 +13,15 @@ def client():
     return TestClient(app)
 
 
-def test_ai_health_structure(client):
+@patch("app.main.httpx.AsyncClient.get")
+def test_ai_health_structure(probe, client):
+    probe.return_value.status_code = 200
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["ollama_reachable"] is False
+    probe.assert_awaited_once_with("http://localhost:11434/api/tags", timeout=3.0)
+    assert body["ollama_reachable"] is True
     assert "groq_key_set" in body
     assert isinstance(body["groq_key_set"], bool)
 

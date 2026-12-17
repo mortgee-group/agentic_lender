@@ -1,4 +1,6 @@
 # tests/test_ml_endpoints.py
+from unittest.mock import patch
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -10,7 +12,8 @@ def client():
     return TestClient(app)
 
 
-def test_health(client):
+@patch("app.main.httpx.AsyncClient.get", side_effect=httpx.ConnectError("offline"))
+def test_health(probe, client):
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
     body = resp.json()

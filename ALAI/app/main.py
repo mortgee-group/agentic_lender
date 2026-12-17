@@ -363,11 +363,18 @@ async def underwrite(request: UnderwriteRequest):
 # ============================================================
 @app.get("/api/v1/health")
 async def ai_health():
-    """Check service status and cloud API key presence."""
+    """Check local Ollama reachability separately from API availability."""
+    ollama_ok = False
+    try:
+        async with httpx.AsyncClient(trust_env=False) as client:
+            resp = await client.get("http://localhost:11434/api/tags", timeout=3.0)
+            ollama_ok = resp.status_code == 200
+    except httpx.HTTPError:
+        pass
     return {
         "status": "ok",
         "groq_key_set": bool(os.getenv("GROQ_API_KEY")),
-        "ollama_reachable": False,
+        "ollama_reachable": ollama_ok,
     }
 
 
