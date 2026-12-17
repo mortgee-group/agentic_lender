@@ -3,6 +3,7 @@ package com.mortgee.al_mobile.ui.loan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,9 +25,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.model.LoanField
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 
@@ -41,6 +45,8 @@ fun LoanApplicationScreen(
     onSubmit: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onScanPayslip: (() -> Unit)? = null,
+    payslipScanUiState: PayslipScanUiState = PayslipScanUiState.Idle,
 ) {
     when (state.phase) {
         LoanPhase.CLOSED -> {
@@ -89,6 +95,59 @@ fun LoanApplicationScreen(
                         text = "Affordability",
                         style = MaterialTheme.typography.titleMedium,
                     )
+
+                    if (isEditing && onScanPayslip != null) {
+                        val isReadingPayslip = payslipScanUiState == PayslipScanUiState.Reading
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { if (!isReadingPayslip) onScanPayslip() },
+                                enabled = !isReadingPayslip,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(text = stringResource(R.string.payslip_scan_action))
+                            }
+
+                            when (payslipScanUiState) {
+                                PayslipScanUiState.Reading -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.payslip_review_reading),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                PayslipScanUiState.CameraError -> {
+                                    Text(
+                                        text = stringResource(R.string.payslip_camera_error),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+
+                                PayslipScanUiState.AnalysisFailed -> {
+                                    Text(
+                                        text = stringResource(R.string.payslip_review_failed),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+
+                                PayslipScanUiState.Idle -> Unit
+                            }
+                        }
+                    }
 
                     LoanFinanceFields(
                         draft = state.draft,

@@ -552,4 +552,107 @@ class LoanApplicationScreenTest {
         val backBoundsInSending = composeRule.onNodeWithText("Back to account").fetchSemanticsNode().boundsInRoot
         assertTrue(progressBounds.bottom <= backBoundsInSending.top)
     }
+
+    @Test
+    fun scanPayslipButtonVisibilityAndCallback() {
+        var state by mutableStateOf(
+            LoanUiState(
+                phase = LoanPhase.EDITING,
+                draft = LoanDraft(),
+            )
+        )
+        var scanAvailable by mutableStateOf(true)
+        var scanUiState by mutableStateOf(PayslipScanUiState.Idle)
+        var scanCount = 0
+        var editCount = 0
+        var debtCount = 0
+        var submitCount = 0
+        var backCount = 0
+
+        composeRule.setContent {
+            LoanApplicationScreen(
+                state = state,
+                onEdit = { _, _ -> editCount++ },
+                onDebt = { _ -> debtCount++ },
+                onSubmit = { submitCount++ },
+                onBack = { backCount++ },
+                onScanPayslip = if (scanAvailable) {
+                    { scanCount++ }
+                } else {
+                    null
+                },
+                payslipScanUiState = scanUiState,
+            )
+        }
+
+        // 1. Editable draft with OCR available: visible, enabled, zero auto-launch, one tap triggers callback once
+        assertEquals(0, scanCount)
+        composeRule.onNodeWithText("Scan payslip").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithText("Scan payslip").performClick()
+        assertEquals(1, scanCount)
+        assertEquals(0, editCount)
+        assertEquals(0, debtCount)
+        assertEquals(0, submitCount)
+        assertEquals(0, backCount)
+
+        // 2. While Reading: button disabled, loading label shown, tap does not invoke callback
+        composeRule.runOnIdle {
+            scanUiState = PayslipScanUiState.Reading
+        }
+        composeRule.onNodeWithText("Scan payslip").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText("Reading payslip…").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Scan payslip").performClick()
+        assertEquals(1, scanCount)
+
+        // 3. Generic camera error and analysis failure show fallback guidance without raw errors
+        composeRule.runOnIdle {
+            scanUiState = PayslipScanUiState.CameraError
+        }
+        composeRule.onNodeWithText("Scan payslip").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithText(
+            "Couldn’t open the camera. You can enter your annual gross income manually."
+        ).performScrollTo().assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            scanUiState = PayslipScanUiState.AnalysisFailed
+        }
+        composeRule.onNodeWithText(
+            "Couldn’t read this payslip. You can enter your annual gross income manually."
+        ).performScrollTo().assertIsDisplayed()
+
+        // 4. Unavailable (null callback, e.g. non-Hilt preview/test): button is absent
+        composeRule.runOnIdle {
+            scanUiState = PayslipScanUiState.Idle
+            scanAvailable = false
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("Scan payslip").fetchSemanticsNodes().size)
+
+        // 5. Non-editing phases hide the scan button even when callback is supplied
+        composeRule.runOnIdle {
+            scanAvailable = true
+            state = state.copy(phase = LoanPhase.SENDING)
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("Scan payslip").fetchSemanticsNodes().size)
+
+        composeRule.runOnIdle {
+            state = state.afterResult(LoanSubmitResult.Created("application-001"))
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("Scan payslip").fetchSemanticsNodes().size)
+
+        composeRule.runOnIdle {
+            state = state.afterResult(LoanSubmitResult.Unconfirmed)
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("Scan payslip").fetchSemanticsNodes().size)
+
+        composeRule.runOnIdle {
+            state = state.afterResult(LoanSubmitResult.Forbidden)
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("Scan payslip").fetchSemanticsNodes().size)
+
+        composeRule.runOnIdle {
+            state = LoanUiState(phase = LoanPhase.CLOSED)
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("Scan payslip").fetchSemanticsNodes().size)
+        assertEquals(1, scanCount)
+    }
 }

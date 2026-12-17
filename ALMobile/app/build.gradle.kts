@@ -126,6 +126,9 @@ dependencies {
 
     // Kotlin Coroutines Play Services (Task.await support)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    // On-Device OCR (bundled)
+    implementation(libs.mlkit.text.recognition)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
