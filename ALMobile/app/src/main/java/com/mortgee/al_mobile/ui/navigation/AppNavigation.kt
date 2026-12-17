@@ -190,6 +190,7 @@ fun AppNavigation(
                 is NavDestination.AuthenticatedLanding -> {
                     AuthenticatedLandingRoute(
                         authenticatedState = authenticatedState,
+                        sessionOwner = sessionOwner,
                         onSignOut = handleSignOut,
                         modifier = modifier
                     )

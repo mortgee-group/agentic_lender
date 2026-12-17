@@ -1,0 +1,24 @@
+<resources>
+    <string name="conversation_thread_back">Back</string>
+    <string name="conversation_thread_refresh">Refresh conversation</string>
+    <string name="conversation_thread_loading">Loading messages…</string>
+    <string name="conversation_thread_empty">No messages yet</string>
+    <string name="conversation_thread_unavailable">Message history is unavailable.</string>
+    <string name="conversation_thread_me">You</string>
+    <string name="conversation_thread_other">Other participant</string>
+    <string name="conversation_thread_time_unknown">Time unavailable</string>
+    <string name="conversation_thread_message">Message</string>
+    <string name="conversation_thread_send">Send</string>
+    <string name="conversation_thread_sending">Sending…</string>
+    <string name="conversation_thread_blank">Enter a message to send.</string>
+    <string name="conversation_thread_ready">Ready to send.</string>
+    <string name="conversation_thread_pending">Please wait while your message is being sent.</string>
+    <string name="conversation_thread_unknown">Delivery is unknown. Refresh the conversation to check.</string>
+    <string name="conversation_thread_disabled">Messaging is unavailable.</string>
+    <string name="conversation_thread_overflow">Shorten your message to send. Leading and trailing spaces count.</string>
+    <string name="conversation_thread_count">%1$d / %2$d</string>
+    <string name="conversation_thread_discard_title">Discard draft?</string>
+    <string name="conversation_thread_discard_message">Your unsent message will be lost if you leave this conversation.</string>
+    <string name="conversation_thread_discard_confirm">Discard and leave</string>
+    <string name="conversation_thread_discard_keep">Keep editing</string>
+</resources>
