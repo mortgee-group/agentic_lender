@@ -50,8 +50,11 @@ class UnderwriterDecision(str, Enum):
     REJECTED = "REJECTED"
 
 
-# Accepted property types from AL-Mobile's proposed form.
+# Shared property categories.
+# Existing categories are retained for frontend compatibility.
+# Additional categories align with AL-AI's property normalisation.
 PropertyType = Literal[
+    # Existing AL-Core categories
     "APARTMENT",
     "DETACHED",
     "SEMI_DETACHED",
@@ -60,6 +63,12 @@ PropertyType = Literal[
     "TOWN_HOUSE",
     "COMMERCIAL",
     "OTHER",
+
+    # Additional AL-AI categories
+    "END_OF_TERRACE",
+    "DUPLEX",
+    "SITE",
+    "UNKNOWN",
 ]
 
 
@@ -74,18 +83,194 @@ BERCode = Literal[
 
 
 class PropertyDetails(BaseModel):
-    county: str = Field(min_length=1)
+    county: str = Field(
+        min_length=1,
+        max_length=50,
+    )
+
     floor_area: float = Field(
         gt=0,
-        description="Property floor area in square metres (m²)"
+        allow_inf_nan=False,
+        description="Property floor area in square metres (m²)",
     )
+
     bedrooms: int = Field(ge=0)
     bathrooms: int = Field(ge=0)
-    year_built: int = Field(ge=1800, le=2030)
+
+    year_built: int = Field(
+        ge=1800,
+        le=2030,
+    )
+
     property_type: PropertyType
     ber_rating: BERCode
 
+    @field_validator("county", mode="before")
+    @classmethod
+    def normalize_county(cls, value):
+        if isinstance(value, str):
+            return value.strip().title()
 
+        return value
+
+    @field_validator("property_type", mode="before")
+    @classmethod
+    def normalize_property_type(cls, value):
+        if not isinstance(value, str):
+            return value
+
+        normalized = (
+            value.strip()
+            .upper()
+            .replace("-", "_")
+            .replace(" ", "_")
+        )
+
+        aliases = {
+            "FLAT": "APARTMENT",
+            "END_OF_TERRACED": "END_OF_TERRACE",
+        }
+
+        return aliases.get(normalized, normalized)
+
+    @field_validator("ber_rating", mode="before")
+    @classmethod
+    def normalize_ber_rating(cls, value):
+        if isinstance(value, str):
+            return value.strip().upper()
+
+        return value
+
+    @field_validator(
+        "floor_area",
+        "bedrooms",
+        "bathrooms",
+        "year_built",
+        mode="before",
+    )
+    @classmethod
+    def validate_numeric_input(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("A numeric value is required")
+
+        return value
+
+
+# Property categories represented in the fitted AL-AI RF model.
+ValuationPropertyType = Literal[
+    "APARTMENT",
+    "DETACHED",
+    "SEMI_DETACHED",
+    "TERRACED",
+    "END_OF_TERRACE",
+    "BUNGALOW",
+    "DUPLEX",
+    "SITE",
+    "TOWN_HOUSE",
+    "HOUSE",
+    "STUDIO",
+]
+
+
+# BER grades represented in the fitted RF model.
+# EXEMPT remains available for mortgage applications but is
+# not a learned category in the property prediction model.
+ValuationBERCode = Literal[
+    "A1", "A2", "A3",
+    "B1", "B2", "B3",
+    "C1", "C2", "C3",
+    "D1", "D2",
+    "E1", "E2",
+    "F", "G",
+]
+
+
+# Republic of Ireland counties represented in the RF model.
+ValuationCounty = Literal[
+    "Carlow",
+    "Cavan",
+    "Clare",
+    "Cork",
+    "Donegal",
+    "Dublin",
+    "Galway",
+    "Kerry",
+    "Kildare",
+    "Kilkenny",
+    "Laois",
+    "Leitrim",
+    "Limerick",
+    "Longford",
+    "Louth",
+    "Mayo",
+    "Meath",
+    "Monaghan",
+    "Offaly",
+    "Roscommon",
+    "Sligo",
+    "Tipperary",
+    "Waterford",
+    "Westmeath",
+    "Wexford",
+    "Wicklow",
+]
+
+
+class PropertyValuationRequest(PropertyDetails):
+    """
+    Standalone borrower property price estimate.
+
+    Restricts categorical inputs to values represented in the
+    fitted Random Forest model and rejects unexpected fields.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        allow_inf_nan=False,
+    )
+
+    county: ValuationCounty
+    property_type: ValuationPropertyType
+    ber_rating: ValuationBERCode
+
+    @field_validator("property_type", mode="before")
+    @classmethod
+    def normalize_valuation_aliases(cls, value):
+        """Accept equivalent RF and application category names."""
+
+        if not isinstance(value, str):
+            return value
+
+        normalized = (
+            value.strip()
+            .upper()
+            .replace("-", "_")
+            .replace(" ", "_")
+        )
+
+        aliases = {
+            "SEMI_D": "SEMI_DETACHED",
+            "TERRACE": "TERRACED",
+            "TOWNHOUSE": "TOWN_HOUSE",
+        }
+
+        return aliases.get(normalized, normalized)
+
+
+class PropertyValuationResponse(BaseModel):
+    """Random Forest property price estimate in EUR."""
+
+    model_config = ConfigDict(
+        allow_inf_nan=False,
+    )
+
+    model: Literal["rf"]
+
+    prediction: float = Field(
+        gt=0,
+        strict=True,
+        description="Estimated property market value in EUR",
+    )
 
 class LoanApplicationCreate(BaseModel):
     householdAnnualGrossIncome: float = Field(ge=0)
