@@ -2,144 +2,27 @@
 
 React + TypeScript + Vite portal for **borrowers, mortgage brokers and bank underwriters**, matching the GroupProject-Year3-2026 specification.
 
-## Current frontend features
+## Current authentication and registration
 
-- Borrower dashboard, own sample application list and read-only progress detail
-- Broker dashboard and assigned-client loan pipeline
-- Underwriter dashboard and fictional portfolio overview
-- Search, status/risk/LTV filters, sorting and read-only loan details
-- AI Audit & Deliberation view showing **synthetic**, per-application agent findings and illustrative consensus
-- Stress Testing and Settlement & Export placeholders
-- Local AL-Core /health connectivity indicator
+AL-Web uses Firebase email/password authentication and trusted AL-Core Firestore user profiles. The interface derives its role from GET /users/me after confirming the profile UID matches the signed-in Firebase UID. Public registration creates borrower accounts only. Broker and underwriter accounts require authorised provisioning. Existing staff profiles keep their current role. No demo-email mapping, localStorage role fallback, or staff self-provisioning remains in the active portal.
 
-Earlier valuation form/results components remain in source for possible reuse, but are no longer linked to the active portal.
+See [Manual staff account provisioning](../../ALCore/docs/STAFF_ACCOUNT_PROVISIONING.md) for administrator setup and access tests. If the Firebase borrower account was created but the profile request failed, sign in through **Complete borrower signup** using the same account. Do not use this recovery flow for a staff account; contact an administrator.
 
-## Run locally (Firebase Authentication test users)
+## Run locally
 
 Install Node.js 24.12.0+ (or Node.js 26), then from this folder:
 
-```powershell
+```bash
 npm ci
 npm run build
 npm run dev
 ```
 
-Open http://localhost:5173. The active login uses **Firebase Authentication**;
-the local Node demo login server is no longer used. You do not need `npm run dev:all`.
-To check AL-Core status, separately run FastAPI on http://127.0.0.1:8000 and set
-`VITE_API_BASE_URL=http://127.0.0.1:8000` in the ignored `.env.local`.
+Open http://localhost:5173. Copy `.env.example` to ignored `.env.local` and configure the shared Firebase Web SDK project. Enable Email/Password sign-in in Firebase Authentication. Set `VITE_API_BASE_URL` to the authorised AL-Core development service, or to http://127.0.0.1:8000 when running AL-Core locally. Restart Vite after editing environment variables. Do not commit credentials or tokens.
 
-Copy `.env.example` to `.env.local` and fill in the Firebase Web SDK configuration
-from the shared `agentic-lender-8ad70` project. Restart Vite after editing env vars.
+Use provisioned fictional accounts for all three roles. Sign in, refresh, sign out, and verify role-specific dashboards and **API connection status**. The diagnostics can read profile and permission state but cannot create or change profiles.
 
-Firebase Console must have Email/Password sign-in enabled. Three manually created
-fictional test users are recognised by the UI:
-- `borrower@test.agenticlender.ie` -> borrower demo profile `borrower-test`
-- `broker@test.agenticlender.ie` -> broker demo profile `ed`
-- `underwriter@test.agenticlender.ie` -> underwriter demo profile `student`
-
-Use the passwords configured in Firebase Console, **not** the old local demo
-passwords. Login, refresh the page to confirm persistence, log out, then sign
-in using each role. The existing `server/users.txt` and `server/demo-roles.json`
-are legacy demo server fixtures and are not used by the current Web login.
-
-**Important**: Role assignment is a hardcoded frontend allowlist solely for UI
-testing, not a security mechanism. All loan applications remain fictional and
-bundled in the browser code. Do not connect protected data based on this role
-mapping. Authorised access must be enforced by verified Firebase ID tokens,
-trusted role claims / profile provisioning, Firestore security rules and AL-Core.
-The Register tab is a temporary *development-only* self-registration pathway. It creates a real Firebase Authentication user, but stores the selected role only in this browser's localStorage under the Firebase UID. It does not grant Firebase custom claims or database/API permissions. Disable or restrict registration before public deployment.
-
-## Integration limitations
-
-- All application and agent audit content is **fabricated UI sample data**, not borrower records, machine-learning estimates, AI-generated outcomes, or real underwriting decisions.
-- AL-Web currently checks only the AL-Core health endpoint; it does not submit loans or access protected APIs.
-- AL-Core must enforce Firebase authentication and broker-assignment/underwriter permissions. Client-side filtering cannot enforce data security, including borrower ownership and broker assignment.
-- The actual agent API output contract, DTI definitions, stress tests, credit memoranda and ledger approvals remain to be integrated.
-- Do not use this prototype to make real lending decisions.
-
-See `STAGE3-TESTING.md` for the acceptance checklist.
-
-## Firebase Authentication and demo registration
-
-The modular Firebase SDK is initialized in `src/firebase/firebase.ts` on demand.
-`src/services/auth.ts` uses Firebase email/password sign-in, account creation, session
-restoration and sign-out.
-
-The three existing test email accounts retain their fixed demo roles. Additional
-fictional accounts can be created from the Register tab by choosing a Borrower,
-Broker or Underwriter *demo UI role*. For new accounts this selection is kept
-in browser localStorage, keyed by Firebase UID, and is only available in the
-same browser until local storage is cleared. It does not follow the account to
-another browser or device.
-
-This selection is not a trusted role, Firebase custom claim or Firestore profile,
-and must never authorise AL-Core endpoints, Firestore rules, or sensitive
-application data. Disable or restrict self-registration before public deployment.
-
-### Registration test
-
-1. Select **Register** on the login screen.
-2. Enter a fresh fictional email, password and confirmation, and choose a role.
-3. Submit. Firebase creates a real Authentication account and the chosen demo
-   dashboard opens.
-4. Refresh, then sign out and sign back in using the same browser. Confirm the
-   dashboard role persists.
-5. Confirm the new account appears in Firebase Console > Authentication > Users.
-6. Repeat with a different email for the other roles. Confirm that the original
-   three test accounts still work.
-
-The next milestone is secure role provisioning with trusted backend-verified
-profiles and properly protected data access.
-
-## AL-Core Firebase-authenticated connectivity smoke test
-
-An AL-Core connection panel appears after sign-in on every demo dashboard. It checks
-`GET /health`, `GET /auth/me`, `GET /users/me`, and — when a backend profile exists —
-the role-specific `GET /{role}/dashboard` endpoint. All protected calls send the Firebase
-ID token as an Authorization Bearer header; never log or share the token.
-
-The default backend URL is the documented Cloud Run development service. Override
-`VITE_API_BASE_URL` in your local ignored `.env.local` if required and restart Vite.
-
-An authenticated `/auth/me` result with matching UID proves that AL-Core accepts your
-Firebase credentials. `404` from `/users/me` means a Firestore profile is missing,
-not that authentication failed. `403` means access is denied by backend permissions.
-
-If a demo account has no backend profile, the connection panel offers an explicit
-**Create {role} profile** action using `POST /users/me`. This writes a real Firestore
-profile and uses the logged-in user's selected demo role. The current AL-Core
-backend permits client-selected Borrower, Broker and Underwriter roles for
-**development testing only**. This is not suitable for production: unauthorised
-role selection must be disabled or replaced with trusted role provisioning.
-
-The loan pipeline still uses fictional client-side application data. Nikoll's
-pending AI integration PR #18 is not required for this connectivity check.
-
-### Profile creation contract (AL-Core current main / deployed API)
-
-The AL-Core `POST /users/me` body requires `first_name`, `last_name` and
-`role` (optional `phone_number`). Earlier `display_name`-only requests
-return HTTP 422. The connection panel sends the selected demo role and requests test first and
-last names rather than assuming the username is a real person's name. AL-Core persists the user profile in Firestore.
-
-AL-Core currently accepts the three client-selected roles for **temporary testing**;
-the Web profile form supports all three and labels privileged provisioning
-accordingly. Role provisioning must be secured before deployment.
-
-### Broker / Underwriter profile test
-
-1. Log out of Borrower and sign in using an existing Broker or Underwriter
-   Firebase development account.
-2. Confirm backend health and Firebase token verification succeed, and that
-   profile lookup returns HTTP 404 (if unprovisioned).
-3. Enter fictional first and last names and explicitly create the profile.
-4. Confirm the backend profile role and the matching role-specific dashboard
-   permission are shown as successful.
-5. Verify the `users/{uid}` document in Firestore and repeat for the other role.
-
-Do not provision privileged test profiles for real users or deploy public self-
-registration without backend-admin controls.
+The following sections record earlier development milestones; their historical sample-data and integration limitations do not describe the current portal. Earlier stage testing guides are historical. The registration instructions above supersede all earlier demo registration and role-selection instructions.
 
 ## Live mortgage application retrieval (read-only)
 
@@ -257,10 +140,6 @@ The API currently provides these results directly after executing the
 POST operations. Persistent historical decision retrieval will require an
 authorised read endpoint in AL-Core; reloading the page does not restore
 the full detailed decision trail.
-
-## Registration and persistent user profiles
-
-New test registrations collect first name, last name, phone number, email, password and development role. After Firebase signup, AL-Web sends the Firebase ID token and profile fields (`first_name`, `last_name`, `phone_number`, `role`) to `POST /users/me`. Successful signup requires a confirmed AL-Core profile. Sign-in and restored sessions prefer the role from `GET /users/me`; legacy accounts without a profile may use the existing local recovery role and create a missing profile on the AL-Core connection status page. If profile creation fails after signup, sign in with the same account rather than creating another one. Do not use real customer information. Privileged role selection remains temporary and must be restricted by AL-Core before production.
 
 ## Standalone Macro Stress Testing (Underwriter)
 

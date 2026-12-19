@@ -114,12 +114,19 @@ def register_user(
             detail="Firebase account has no email address"
         )
 
+    # Self-service registration must not grant staff privileges.
+    if data.role != UserRole.BORROWER:
+        raise HTTPException(
+            status_code=403,
+            detail="Self-registration is restricted to borrowers",
+        )
+
     now = datetime.now(timezone.utc)
 
     profile = UserProfile(
         uid=uid,
         email=email,
-        role=data.role,
+        role=UserRole.BORROWER,
         display_name=f"{data.first_name} {data.last_name}",
         first_name=data.first_name,
         last_name=data.last_name,

@@ -20,6 +20,7 @@ const features:PortalFeature[]=[];
 export default function App(){
  const [authStatus,setAuthStatus]=useState<"checking"|"guest"|"authenticated">("checking");
  const [user,setUser]=useState<AuthUser|null>(null);
+ const [authError,setAuthError]=useState("");
  const [page,setPage]=useState<Page>("portal");
  const [selectedLiveId,setSelectedLiveId]=useState<string|null>(null);
  const [collateralReturnPage,setCollateralReturnPage]=useState<Page>("files");
@@ -27,8 +28,8 @@ export default function App(){
  const [selectedAuditId,setSelectedAuditId]=useState<string|null>(null);
  const [liveRefresh,setLiveRefresh]=useState(0);
  const [submissionMessage,setSubmissionMessage]=useState("");
- useEffect(()=>{let active=true;getCurrentUser().then(u=>{if(!active)return;setUser(u);setAuthStatus(u?"authenticated":"guest");}).catch(()=>{if(active)setAuthStatus("guest");});return ()=>{active=false;};},[]);
- const handleLogin=(u:AuthUser)=>{setSubmissionMessage("");setLiveRefresh(0);setUser(u);setPage("portal");setSelectedLiveId(null);setSelectedAuditId(null);setAuthStatus("authenticated");};
+ useEffect(()=>{let active=true;getCurrentUser().then(u=>{if(!active)return;setUser(u);setAuthStatus(u?"authenticated":"guest");}).catch(e=>{if(active){setAuthError(e instanceof Error?e.message:"Unable to verify your backend profile.");setAuthStatus("guest");}});return ()=>{active=false;};},[]);
+ const handleLogin=(u:AuthUser)=>{setAuthError("");setSubmissionMessage("");setLiveRefresh(0);setUser(u);setPage("portal");setSelectedLiveId(null);setSelectedAuditId(null);setAuthStatus("authenticated");};
  const handleLogout=async()=>{try{await logoutRequest();}catch(e){console.error("Logout failed",e);return;}setSubmissionMessage("");setLiveRefresh(0);setUser(null);setAuthStatus("guest");setPage("portal");setSelectedAuditId(null);};
  const navigate=(next:Page)=>{
   if(user?.role==="borrower"&&!["portal","files","live-detail","about","system-status","new-application"].includes(next))return;
@@ -40,7 +41,7 @@ export default function App(){
  const openCollateral=(id:string)=>{if(user?.role==="borrower")return;setSelectedLiveId(id);setCollateralReturnPage(page==="pipeline"||page==="portal"||page==="files"?page:"files");navigate("collateral");};
  const openAudit=(id:string)=>{if(user?.role!=="underwriter")return;setSelectedAuditId(id);navigate("audit");};
  if(authStatus==="checking")return <div className="auth-shell"><div className="auth-card panel" role="status">Checking login session…</div></div>;
- if(authStatus==="guest"||!user)return <Login onLogin={handleLogin}/>;
+ if(authStatus==="guest"||!user)return <Login onLogin={handleLogin} initialError={authError}/>;
  return <div className="layout"><Sidebar page={page} role={user.role} onNavigate={navigate}/><main className="main"><Header title={labels[page]} username={user.username} role={user.role} onLogout={handleLogout}/><div className="content">
  {page==="system-status"&&<><h1 className="page-title">AL-Core connection status</h1><p className="subtitle">Firebase authentication, backend profile and verified role access.</p><BackendStatus key={user.uid} user={user}/></>}
  {submissionMessage&&(page==="portal"||page==="files")&&<div className="notice" role="status">{submissionMessage}</div>}

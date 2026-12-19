@@ -75,8 +75,8 @@ Registers a user profile after the user has authenticated with Firebase.
 **Important:**
 - The user's UID and email are obtained from their verified Firebase token.
 - New users are registered with the `borrower` role.
-- Clients cannot assign themselves the `broker` or `underwriter` role.
-- `display_name` is optional and has a maximum length of 30 characters.
+- Clients cannot assign themselves the `broker` or `underwriter` role (HTTP 403, no profile write).
+- Send `first_name` (1–30 characters), `last_name` (1–50), `role: "borrower"` and optional `phone_number` (up to 20). AL-Core derives `display_name` from the names.
 - Attempting to register an existing profile returns an error.
 
 ### GET /users/me
@@ -116,7 +116,7 @@ This endpoint can be used to check whether the client's Firebase token is accept
 1. Sign in or create an account using Firebase Authentication.
 2. Obtain the Firebase ID token.
 3. Call `GET /users/me` to check whether a profile exists.
-4. If no profile exists, call `POST /users/me`.
+4. If no profile exists, only a borrower explicitly completing registration may call `POST /users/me`. Staff must be provisioned by an authorised administrator (see [staff account provisioning](docs/STAFF_ACCOUNT_PROVISIONING.md)).
 5. Use the returned profile role to determine which application features to display.
 6. Include the Firebase ID token in subsequent protected API requests.
 

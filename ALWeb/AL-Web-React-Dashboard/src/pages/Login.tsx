@@ -1,20 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { login, register, type AuthUser } from "../services/auth";
-import type { PortalRole } from "../types/roles";
+import { login, register, completeBorrowerSignup, type AuthUser } from "../services/auth";
 
-export default function Login({onLogin}: {onLogin: (user: AuthUser) => void}) {
- const [mode,setMode]=useState<"login"|"register">("login");
+type Mode="login"|"register"|"complete";
+export default function Login({onLogin,initialError=""}: {onLogin: (user: AuthUser) => void;initialError?:string}) {
+ const [mode,setMode]=useState<Mode>("login");
  const [email,setEmail]=useState("");
  const [firstName,setFirstName]=useState("");
  const [lastName,setLastName]=useState("");
  const [phoneNumber,setPhoneNumber]=useState("");
  const [password,setPassword]=useState("");
  const [confirmPassword,setConfirmPassword]=useState("");
- const [selectedRole,setSelectedRole]=useState<PortalRole>("borrower");
  const [loading,setLoading]=useState(false);
- const [error,setError]=useState("");
+ const [error,setError]=useState(initialError);
 
- const switchMode=(next:"login"|"register")=>{
+ const switchMode=(next:Mode)=>{
   if(loading)return;
   setMode(next);setError("");setPassword("");setConfirmPassword("");
  };
@@ -27,7 +26,8 @@ export default function Login({onLogin}: {onLogin: (user: AuthUser) => void}) {
   setLoading(true);
   try{
    const user=mode==="register"
-    ? await register(email.trim(),password,selectedRole,firstName,lastName,phoneNumber)
+    ? await register(email.trim(),password,firstName,lastName,phoneNumber)
+    : mode==="complete"?await completeBorrowerSignup(email.trim(),password,firstName,lastName,phoneNumber)
     : await login(email.trim(),password);
    onLogin(user);
   }catch(err){setError(err instanceof Error?err.message:"Unable to complete authentication");}
@@ -41,10 +41,10 @@ export default function Login({onLogin}: {onLogin: (user: AuthUser) => void}) {
    <button type="button" className={mode==="login"?"active":""} aria-pressed={mode==="login"} onClick={()=>switchMode("login")} disabled={loading}>Sign in</button>
    <button type="button" className={mode==="register"?"active":""} aria-pressed={mode==="register"} onClick={()=>switchMode("register")} disabled={loading}>Register</button>
   </div>
-  <h1 id="login-title">{mode==="register"?"Create a test account":"Sign in"}</h1>
-  <p className="auth-description">{mode==="register"?"Create a Firebase account and an AL-Core profile for development testing.":"Sign in to your mortgage application workspace."}</p>
+  <h1 id="login-title">{mode==="register"?"Create a borrower account":mode==="complete"?"Complete borrower signup":"Sign in"}</h1>
+  <p className="auth-description">{mode==="register"?"Create a borrower account for development testing. Staff accounts are provisioned by a project administrator.":mode==="complete"?"Use the same Firebase email and password if your borrower profile was not created. Staff must contact an administrator.":"Sign in to your mortgage application workspace."}</p>
   <form onSubmit={handleSubmit}>
-   {mode==="register"&&<>
+   {mode!=="login"&&<>
     <div className="field"><label htmlFor="auth-first-name">First name</label><input id="auth-first-name" name="firstName" autoComplete="given-name" value={firstName} onChange={e=>setFirstName(e.target.value)} maxLength={30} required disabled={loading}/></div>
     <div className="field"><label htmlFor="auth-last-name">Last name</label><input id="auth-last-name" name="lastName" autoComplete="family-name" value={lastName} onChange={e=>setLastName(e.target.value)} maxLength={50} required disabled={loading}/></div>
     <div className="field"><label htmlFor="auth-phone">Phone number</label><input id="auth-phone" name="phoneNumber" type="tel" autoComplete="tel" value={phoneNumber} onChange={e=>setPhoneNumber(e.target.value)} maxLength={20} required disabled={loading}/></div>
@@ -53,16 +53,12 @@ export default function Login({onLogin}: {onLogin: (user: AuthUser) => void}) {
    <div className="field"><label htmlFor="auth-password">Password</label><input id="auth-password" name="password" type="password" autoComplete={mode==="register"?"new-password":"current-password"} minLength={mode==="register"?6:undefined} value={password} onChange={e=>setPassword(e.target.value)} required/></div>
    {mode==="register"&&<>
     <div className="field"><label htmlFor="auth-confirm">Confirm password</label><input id="auth-confirm" name="confirmPassword" type="password" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} required/></div>
-    <div className="field"><label htmlFor="auth-role">Test user role</label>
-     <select id="auth-role" name="demoRole" value={selectedRole} onChange={e=>setSelectedRole(e.target.value as PortalRole)} required>
-      <option value="borrower">Borrower</option><option value="broker">Mortgage Broker</option><option value="underwriter">Underwriter</option>
-     </select>
-    </div>
-    <div className="notice auth-demo-notice"><strong>Development testing only.</strong> The selected role is sent to AL-Core when creating your Firestore profile. Privileged role selection must be restricted before production.</div>
+    <div className="notice auth-demo-notice">New accounts are registered as borrowers only. Use fictional information.</div>
    </>}
    {error&&<div className="auth-error" role="alert">{error}</div>}
-   <button className="btn primary auth-submit" type="submit" disabled={loading}>{loading?(mode==="register"?"Creating account…":"Signing in…"):(mode==="register"?"Create test account":"Sign in")}</button>
+   <button className="btn primary auth-submit" type="submit" disabled={loading}>{loading?(mode==="register"?"Creating account…":mode==="complete"?"Completing signup…":"Signing in…"):(mode==="register"?"Create borrower account":mode==="complete"?"Complete signup":"Sign in")}</button>
   </form>
-  <div className="auth-hint"><strong>Firebase email/password authentication.</strong> New registrations are for fictional UI testing only. Do not enter real mortgage/customer information. Access to real records will require backend-enforced roles.</div>
+  {mode==="login"&&<button type="button" className="btn secondary" disabled={loading} onClick={()=>switchMode("complete")}>Complete borrower signup</button>}
+  <div className="auth-hint"><strong>Firebase email/password authentication.</strong> Staff accounts require administrator provisioning. Use fictional information only.</div>
  </section><p className="auth-footer">AL-Web · College group project · Fictional application data</p></main>;
 }
