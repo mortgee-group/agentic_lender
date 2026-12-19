@@ -2,8 +2,8 @@ import type {AssessmentResponse,UnderwritingResponse} from "../services/api";
 
 type PreviewData = {assessment:AssessmentResponse;decision:UnderwritingResponse};
 const euro=new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR",maximumFractionDigits:0});
-const money=(value:number)=>euro.format(value);
-const percent=(value:number)=>`${value.toFixed(1)}%`;
+const money=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?euro.format(value):"Not provided";
+const percent=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?`${value.toFixed(1)}%`:"Not provided";
 const valueText=(value:unknown):string=>{
  if(value===null||value===undefined)return "Not provided";
  if(typeof value==="string"||typeof value==="boolean")return String(value);
@@ -55,16 +55,18 @@ export const exampleAIResponse:PreviewData={
 const Field=({label,value}:{label:string;value:string|number})=>
  <div className="detail-row"><span>{label}</span><strong>{value}</strong></div>;
 
-export default function AiResults({assessment,decision,example=false}:{
- assessment:AssessmentResponse|null;decision:UnderwritingResponse|null;example?:boolean;
+export default function AiResults({assessment,decision,example=false,saved=false}:{
+ assessment:AssessmentResponse|null;decision:UnderwritingResponse|null;example?:boolean;saved?:boolean;
 }){
  if(!assessment&&!decision)return null;
+ const agentOutputs=decision?.agent_outputs&&typeof decision.agent_outputs==="object"&&!Array.isArray(decision.agent_outputs)?decision.agent_outputs:{};
+ const conditions=Array.isArray(decision?.conditions)?decision.conditions:[];
  return <div className="ai-results-layout" aria-label={example?"Fictional AI results preview":"AI API results"}>
   <div className={example?"notice ai-results-banner":"ai-results-banner"}>
-   <strong>{example?"EXAMPLE DATA — NO AI INFERENCE":"AL-CORE API RESPONSE"}</strong>
+   <strong>{example?"EXAMPLE DATA — NO AI INFERENCE":saved?"SAVED AL-CORE AI EVIDENCE":"AL-CORE API RESPONSE"}</strong>
    <span>{example
     ?" All numbers, recommendations and agent findings below are fabricated to test the interface. They are not linked to the open mortgage application."
-    :" Results were returned by AL-Core during this session. AI recommendations are not human approval or a final lending decision."}</span>
+    :saved?" Historical underwriting evidence retrieved from AL-Core. No new AI assessment has been run. AI recommendations are not human approval.":" Results were returned by AL-Core during this session. AI recommendations are not human approval or a final lending decision."}</span>
   </div>
   {assessment&&<section className="ai-live-results" aria-label="Property valuation and affordability">
    <h3>Property valuation & affordability</h3>
@@ -81,26 +83,26 @@ export default function AiResults({assessment,decision,example=false}:{
    <section className="ai-live-results" aria-label="Underwriting recommendation">
     <h3>Underwriting recommendation</h3>
     <div className="ai-recommendation">
-     <div><span className="eyebrow">AI recommendation — not final approval</span><strong>{decision.decision}</strong></div>
-     <div><span className="eyebrow">Risk classification</span><strong>{decision.riskTier}</strong></div>
-     <div><span className="eyebrow">Approval likelihood category</span><strong>{decision.approvalLikelihood}</strong></div>
+     <div><span className="eyebrow">AI recommendation — not final approval</span><strong>{valueText(decision.decision)}</strong></div>
+     <div><span className="eyebrow">Risk classification</span><strong>{valueText(decision.riskTier)}</strong></div>
+     <div><span className="eyebrow">Approval likelihood category</span><strong>{valueText(decision.approvalLikelihood)}</strong></div>
     </div>
     <div className="ai-result-grid">
      <Field label="Estimated loan-to-value" value={percent(decision.estimatedLTV)}/>
      <Field label="Debt-to-income" value={percent(decision.DTI)}/>
-     <Field label="Application state returned" value={decision.lifecycleStatus}/>
+     <Field label="Application state returned" value={valueText(decision.lifecycleStatus)}/>
     </div>
-    <h3>Decision rationale</h3><p className="ai-credit-memo">{decision.rationale}</p>
+    <h3>Decision rationale</h3><p className="ai-credit-memo">{valueText(decision.rationale)}</p>
     <h3>Conditions</h3>
-    {decision.conditions.length?<ul>{decision.conditions.map((text,i)=><li key={i}>{text}</li>)}</ul>
-     :<p>No conditions supplied.</p>}
+    {conditions.length?<ul>{conditions.map((text,i)=><li key={i}>{valueText(text)}</li>)}</ul>
+     :<p>No conditions supplied in the saved response.</p>}
    </section>
    <section className="ai-live-results" aria-label="Agent deliberation">
     <h3>Agent deliberation</h3>
     <p className="core-note">Individual model outputs supplied by the AL-AI response. Expand an agent to inspect its findings.</p>
-    {Object.keys(decision.agent_outputs??{}).length===0&&<p>No individual agent outputs supplied.</p>}
+    {Object.keys(agentOutputs).length===0&&<p>No individual agent outputs supplied.</p>}
     <div className="ai-agent-panels">
-     {Object.entries(decision.agent_outputs??{}).map(([key,data])=><details key={key} className="ai-agent-panel">
+     {Object.entries(agentOutputs).map(([key,data])=><details key={key} className="ai-agent-panel">
       <summary>{agentNames[key]??displayKey(key)}</summary>
       {data&&typeof data==="object"&&!Array.isArray(data)
        ?Object.entries(data).map(([field,value])=>
@@ -114,7 +116,7 @@ export default function AiResults({assessment,decision,example=false}:{
    </section>
    <section className="ai-live-results" aria-label="Credit memorandum">
     <h3>Credit memorandum</h3>
-    <p className="ai-credit-memo">{decision.credit_memo}</p>
+    <p className="ai-credit-memo">{valueText(decision.credit_memo)}</p>
    </section>
   </>}
  </div>;

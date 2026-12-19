@@ -9,8 +9,7 @@ const borrowerLinks:Link[]=[
 const brokerLinks:Link[]=[
  {page:"portal",icon:"▦",label:"Dashboard"},
  {page:"pipeline",icon:"▤",label:"Assigned Pipeline"},
- {page:"files",icon:"⌑",label:"Loan Files"},
- {page:"audit",icon:"✧",label:"AI Audit"}
+ {page:"files",icon:"⌑",label:"Loan Files"}
 ];
 const underwriterLinks:Link[]=[
  {page:"portal",icon:"▦",label:"Dashboard"},
