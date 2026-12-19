@@ -4,6 +4,7 @@ import ApplicationMessaging from "../components/ApplicationMessaging";
 import AiActions from "../components/AiActions";
 import HumanDecision from "../components/HumanDecision";
 import type {PortalRole} from "../types/roles";
+import OnChainSettlement from "../components/OnChainSettlement";
 
 const euro=new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR",maximumFractionDigits:0});
 const amount=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)?euro.format(n):"—";
@@ -138,6 +139,7 @@ export default function LiveApplicationDetail({applicationId,role,onBack,onOpenA
    </div>}
    <AiActions applicationId={applicationId} lifecycleStatus={record.lifecycleStatus} role={role} onUpdated={()=>setReload(n=>n+1)} underwritingResult={underwritingResult} onUnderwritingCompleted={onUnderwritingCompleted}/>
    <HumanDecision application={record} role={role} aiResultsAvailable={status==="loaded"&&record.lifecycleStatus==="AI_DELIBERATED"&&underwritingResult?.applicationId===record.applicationId&&Boolean(underwritingResult.credit_memo&&underwritingResult.decision)} onUpdated={()=>setReload(n=>n+1)}/>
+   {role==="underwriter"&&<OnChainSettlement key={record.applicationId} application={record} ready={status==="loaded"} onUpdated={()=>setReload(n=>n+1)}/>}
    <div className="panel pad"><h2>Assignment</h2>
     {field("Borrower UID",record.borrowerId)}
     {field("Broker UID",record.brokerId??"Not assigned")}

@@ -1,0 +1,12 @@
+# AL-Web on-chain settlement
+
+Open an authorised application from the underwriter's live pipeline. After human approval, the On-chain settlement panel retrieves the current application, persisted tokenization and read-only blockchain verification. It shows the token ID, network, contract, transaction and audit hashes, individual integrity checks, and recorded funding/closure actors and times. No browser wallet or new smart contract is required. Existing AL-Core endpoints enforce authentication, role, record ownership and transitions.
+
+- Approval already triggers automatic minting in AL-Core. If no token exists and verification confirms NOT_TOKENIZED, an explicit Retry tokenization action calls POST /applications/{id}/tokenize. PENDING offers recovery via the same endpoint; AL-Core searches for the original transaction and refuses to blindly re-mint.
+- Simulate loan funding is enabled only on an approved, unfunded loan with matching completed tokenization and VERIFIED audit checks. This is intentionally more conservative than AL-Core's saved-token-only funding prerequisite.
+- Close funded mortgage is available only on an approved FUNDED record with simulated funding metadata; a rejected or closed application cannot be closed again. Funding and closure use POST /applications/{id}/fund and /close without sending amounts or identities.
+- Before a confirmed action, re-read application and evidence; if the recorded state or evidence has changed, require new confirmation. No automatic mutation retries. Errors and 409 conflicts trigger a read-only refresh. Success is based on the matching response and persisted record, not optimistic UI state.
+- PDF/CSV reports remain separate (PR #63). No real money is transferred and funding/closure are Firestore lifecycle transitions, not new blockchain transactions.
+
+## Verification
+Run `node --experimental-strip-types --test tests/settlement.test.mjs` (Node 24+) and `npm ci && npm run build`. On the deployed development stack with fictional records, sign in as an underwriter, assess/underwrite/approve a test mortgage, check automatic tokenization, audit integrity, simulate funding, then close; reopen the record and confirm persistence. Check pending recovery without duplicate minting, unavailable/mismatched blockchain verification, 401/403/404/409s, rejected applications and broker/borrower access. Verify exports after PR #63 and pipeline refresh on returning from the live detail screen. Do not use real borrower data or funds.
