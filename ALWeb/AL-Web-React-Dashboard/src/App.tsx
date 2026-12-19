@@ -3,6 +3,7 @@ import Login from "./pages/Login";
 import {getCurrentUser,logout as logoutRequest,type AuthUser} from "./services/auth";
 import Sidebar,{type Page} from "./components/Sidebar";
 import Header from "./components/Header";
+import StaffMessages from "./pages/StaffMessages";
 import BackendStatus from "./components/BackendStatus";
 import LiveApplications from "./components/LiveApplications";
 import LoanPipeline from "./pages/LoanPipeline";
@@ -14,7 +15,7 @@ import PortalPlaceholder,{type PortalFeature} from "./pages/PortalPlaceholder";
 import StressTesting from "./pages/StressTesting";
 import DecisionExports from "./pages/DecisionExports";
 import About from "./pages/About";
-const labels:Record<Page,string>={"system-status":"AL-Core Connection Status","live-detail":"Live Application Details","collateral":"Loan File & Collateral Assessment","new-application":"New Mortgage Application",portal:"Dashboard",pipeline:"Loan Pipeline",files:"Loan Files","file-detail":"Loan File Details",audit:"AI Audit & Deliberation",stress:"Stress Testing",settlement:"Settlement & Export",about:"About Agentic Lender"};
+const labels:Record<Page,string>={"system-status":"AL-Core Connection Status","live-detail":"Live Application Details","collateral":"Loan File & Collateral Assessment","new-application":"New Mortgage Application",portal:"Dashboard",pipeline:"Loan Pipeline",files:"Loan Files","file-detail":"Loan File Details",audit:"AI Audit & Deliberation",stress:"Stress Testing",settlement:"Settlement & Export",messages:"Messages",about:"About Agentic Lender"};
 const features:PortalFeature[]=[];
 export default function App(){
  const [authStatus,setAuthStatus]=useState<"checking"|"guest"|"authenticated">("checking");
@@ -52,6 +53,7 @@ export default function App(){
  {page==="stress"&&user.role==="underwriter"&&<StressTesting/>}
  {page==="settlement"&&user.role==="underwriter"&&<DecisionExports/>}
  {user.role==="underwriter"&&features.includes(page as PortalFeature)&&<PortalPlaceholder feature={page as PortalFeature} role={user.role} onBack={()=>navigate("portal")}/>}
+ {page==="messages"&&user.role!=="borrower"&&<StaffMessages key={user.uid} role={user.role}/>}
  {page==="about"&&<About/>}
  <footer className="foot"><span>AL-Web | Agentic Lender</span><span>AL-Core live records · Development prototype</span></footer>
  </div></main></div>;
