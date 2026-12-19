@@ -28,6 +28,42 @@ class UserProfile(BaseModel):
     createdAt: datetime | None = None
     updatedAt: datetime | None = None
 
+# Borrower feedback is independent of mortgage applications.
+class SupportRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    subject: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=2000)
+
+
+class SupportRequestResponse(BaseModel):
+    requestId: str
+    status: Literal["SUBMITTED"]
+    createdAt: datetime
+
+
+class ReviewCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    rating: int = Field(strict=True, ge=1, le=5)
+    comment: str | None = Field(default=None, min_length=1, max_length=1000)
+
+
+class ReviewResponse(BaseModel):
+    reviewId: str
+    rating: int
+    createdAt: datetime
+
+
+class SupportRequestDetail(SupportRequestResponse):
+    subject: str
+    message: str
+
+
+class ReviewDetail(ReviewResponse):
+    comment: str | None = None
+
+
 class UserProfileCreate(BaseModel):
     first_name: str = Field(min_length=1, max_length=30)
     last_name: str = Field(min_length=1, max_length=50)
