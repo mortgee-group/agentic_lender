@@ -274,6 +274,8 @@ def test_save_valuation_creates_valuation_document(
 
     assert saved_record["valuationData"] == property_data
 
+    assert saved_record["assessmentMetrics"] == {"ltv": 80.0, "dti": 25.0}
+
     assert "createdAt" in saved_record
 
     transaction.set.assert_called_once_with(
