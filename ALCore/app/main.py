@@ -29,6 +29,8 @@ from app.applications import (
     save_ai_decision,
     save_valuation,
     save_underwriter_decision,
+    fund_application,
+    close_funded_application,
 )
 from app.models import (
     UserProfile,
@@ -42,6 +44,8 @@ from app.models import (
     AuditVerificationResponse,
     PropertyValuationRequest,
     PropertyValuationResponse,
+    FundingResponse,
+    ClosureResponse,
 )
 logger = logging.getLogger(__name__)
 app = FastAPI(
@@ -543,6 +547,40 @@ def tokenize_mortgage_application(
     """Tokenize an approved mortgage on the local blockchain."""
 
     return tokenize_approved_application(
+        application_id=application_id,
+        underwriter_id=profile.uid,
+    )
+
+
+@app.post(
+    "/applications/{application_id}/fund",
+    response_model=FundingResponse,
+    tags=["Application Lifecycle"],
+    responses={409: {"description": "Funding prerequisites not satisfied"}},
+)
+def fund_mortgage_application(
+    application_id: str,
+    profile: UserProfile = Depends(require_role(UserRole.UNDERWRITER)),
+):
+    """Record simulated funding of an approved, tokenized mortgage."""
+    return fund_application(
+        application_id=application_id,
+        underwriter_id=profile.uid,
+    )
+
+
+@app.post(
+    "/applications/{application_id}/close",
+    response_model=ClosureResponse,
+    tags=["Application Lifecycle"],
+    responses={409: {"description": "Closure prerequisites not satisfied"}},
+)
+def close_mortgage_application(
+    application_id: str,
+    profile: UserProfile = Depends(require_role(UserRole.UNDERWRITER)),
+):
+    """Record simulated settlement of a funded mortgage."""
+    return close_funded_application(
         application_id=application_id,
         underwriter_id=profile.uid,
     )

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 from pydantic import ValidationError
 from collections import Counter
 from fastapi import HTTPException
@@ -10,6 +11,8 @@ from app.models import (
     LoanApplicationCreate,
     LoanApplicationResponse,
     UnderwriterDecision,
+    ApplicationStatus,
+    TokenizationStatus,
     MORTGAGE_APR_BASIS_POINTS,
 )
 
@@ -381,6 +384,132 @@ def save_underwriter_decision(
         }
 
     return update_decision(transaction)
+
+def fund_application(application_id: str, underwriter_id: str) -> dict:
+    """Record simulated disbursement after confirmed loan tokenization."""
+
+    application_ref = db.collection("applications").document(application_id)
+    token_ref = db.collection("loanTokenizations").document(application_id)
+    transaction = db.transaction()
+
+    @firestore.transactional
+    def persist_funding(transaction):
+        snapshot = application_ref.get(transaction=transaction)
+        if not snapshot.exists:
+            raise HTTPException(status_code=404, detail="Application not found")
+
+        application = snapshot.to_dict()
+        if (
+            application.get("lifecycleStatus") != ApplicationStatus.UNDERWRITER_APPROVED
+            or application.get("underwriterDecision") != UnderwriterDecision.APPROVED
+            or application.get("fundedAt") is not None
+            or application.get("fundedAmount") is not None
+            or application.get("fundedBy") is not None
+            or application.get("fundingMode") is not None
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Only unfunded, underwriter-approved applications can be funded",
+            )
+
+        amount = application.get("approvedLoanAmount")
+        if type(amount) not in (int, float):
+            raise HTTPException(status_code=409, detail="Invalid approved loan amount")
+        decimal_amount = Decimal(str(amount))
+        if not decimal_amount.is_finite() or decimal_amount <= 0:
+            raise HTTPException(status_code=409, detail="Invalid approved loan amount")
+        principal_cents = decimal_amount * 100
+        if principal_cents != principal_cents.to_integral_value():
+            raise HTTPException(status_code=409, detail="Invalid approved loan amount")
+
+        # Read both documents within the transaction, before writing.
+        token_snapshot = token_ref.get(transaction=transaction)
+        token = token_snapshot.to_dict() if token_snapshot.exists else None
+        if (
+            not token
+            or token.get("applicationId") != application_id
+            or token.get("status") != TokenizationStatus.COMPLETED
+            or type(token.get("tokenId")) is not int
+            or token["tokenId"] < 0
+            or type(token.get("chainId")) is not int
+            or token["chainId"] <= 0
+            or any(
+                not isinstance(token.get(key), str) or not token[key].strip()
+                for key in ("transactionHash", "contractAddress", "auditHash")
+            )
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Confirmed loan tokenization is required before funding",
+            )
+
+        # Current tokenizations preserve the original principal commitment.
+        # Legacy completed records may not contain this commitment.
+        commitment = token.get("tokenCommitment")
+        if commitment is not None or token.get("auditEvidenceVersion") is not None:
+            if (
+                not isinstance(commitment, dict)
+                or type(commitment.get("principalCents")) is not int
+                or commitment["principalCents"] != principal_cents
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Approved amount does not match the tokenized principal",
+                )
+
+        now = datetime.now(timezone.utc)
+        updates = {
+            "lifecycleStatus": ApplicationStatus.FUNDED.value,
+            "fundedAmount": amount,
+            "fundedAt": now,
+            "fundedBy": underwriter_id,
+            "fundingMode": "SIMULATED",
+            "updatedAt": now,
+        }
+        transaction.update(application_ref, updates)
+        return {"applicationId": application_id, **updates}
+
+    return persist_funding(transaction)
+
+
+def close_funded_application(application_id: str, underwriter_id: str) -> dict:
+    """Record simulated settlement of a funded mortgage."""
+
+    application_ref = db.collection("applications").document(application_id)
+    transaction = db.transaction()
+
+    @firestore.transactional
+    def persist_closure(transaction):
+        snapshot = application_ref.get(transaction=transaction)
+        if not snapshot.exists:
+            raise HTTPException(status_code=404, detail="Application not found")
+
+        application = snapshot.to_dict()
+        if (
+            application.get("lifecycleStatus") != ApplicationStatus.FUNDED
+            or application.get("underwriterDecision") != UnderwriterDecision.APPROVED
+            or application.get("fundingMode") != "SIMULATED"
+            or application.get("fundedAt") is None
+            or application.get("closedAt") is not None
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Only funded, approved applications can be closed by settlement",
+            )
+
+        now = datetime.now(timezone.utc)
+        updates = {
+            "lifecycleStatus": ApplicationStatus.CLOSED.value,
+            "closedAt": now,
+            "closedBy": underwriter_id,
+            "closureReason": "SIMULATED_SETTLEMENT",
+            "updatedAt": now,
+        }
+        transaction.update(application_ref, updates)
+        return {"applicationId": application_id, **updates}
+
+    return persist_closure(transaction)
+
 
 def select_least_busy_broker() -> str:
     """Return the UID of the broker with the fewest active applications."""

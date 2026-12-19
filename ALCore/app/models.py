@@ -348,6 +348,16 @@ class LoanApplication(LoanApplicationCreate):
     underwriterDecision: UnderwriterDecision | None = None
     decidedBy: str | None = None
     decidedAt: datetime | None = None
+
+    # Simulated funding and post-funding closure. Optional for older records.
+    fundedAmount: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    fundedAt: datetime | None = None
+    fundedBy: str | None = None
+    fundingMode: Literal["SIMULATED"] | None = None
+    closedAt: datetime | None = None
+    closedBy: str | None = None
+    closureReason: Literal["SIMULATED_SETTLEMENT"] | None = None
+
     # References to persisted lending evidence.
     # Optional for compatibility with historical applications.
     aiDecisionId: str | None = None
@@ -361,6 +371,25 @@ class LoanApplication(LoanApplicationCreate):
 
 class LoanApplicationResponse(LoanApplication):
     applicationId: str
+
+
+class FundingResponse(BaseModel):
+    applicationId: str
+    lifecycleStatus: Literal["FUNDED"]
+    fundedAmount: float = Field(gt=0, allow_inf_nan=False)
+    fundedAt: datetime
+    fundedBy: str
+    fundingMode: Literal["SIMULATED"]
+    updatedAt: datetime
+
+
+class ClosureResponse(BaseModel):
+    applicationId: str
+    lifecycleStatus: Literal["CLOSED"]
+    closedAt: datetime
+    closedBy: str
+    closureReason: Literal["SIMULATED_SETTLEMENT"]
+    updatedAt: datetime
 
 
 class UnderwriterDecisionRequest(BaseModel):
