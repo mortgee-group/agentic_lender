@@ -13,7 +13,9 @@ from app.ai_client import (
     assess_application,
     underwrite_application,
     predict_property_value,
+    stress_test_portfolio,
 )
+from app.portfolio_stress import PortfolioStressRequest, run_portfolio_scenario
 from app.tokenization import (
     tokenize_approved_application,
     get_existing_tokenization,
@@ -307,6 +309,21 @@ def list_applications(
         uid=profile.uid,
         role=profile.role.value,
     )
+
+
+@app.post("/portfolio/stress-test")
+async def portfolio_stress_test(
+    scenario: PortfolioStressRequest,
+    profile: UserProfile = Depends(require_role(UserRole.UNDERWRITER)),
+):
+    """Simulate all active authorised applications; no database mutations."""
+    applications = list_applications_for_user(uid=profile.uid, role=profile.role.value)
+    try:
+        return await run_portfolio_scenario(applications, scenario, stress_test_portfolio)
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="AI stress testing service is currently unavailable")
+    except (httpx.HTTPStatusError, ValueError):
+        raise HTTPException(status_code=502, detail="AI stress testing service returned an invalid response")
 
 
 @app.post("/applications/{application_id}/assess")

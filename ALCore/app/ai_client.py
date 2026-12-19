@@ -82,3 +82,13 @@ async def underwrite_application(application_data: dict) -> dict:
         response.raise_for_status()
 
         return response.json()
+
+async def stress_test_portfolio(payload: dict) -> dict:
+    """Forward database-owned scenario inputs to the read-only stress engine."""
+    async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as client:
+        response = await client.post(
+            f"{AI_SERVICE_URL.rstrip('/')}/api/v1/ai/stress-test",
+            json=payload,
+        )
+        response.raise_for_status()
+        return response.json()
