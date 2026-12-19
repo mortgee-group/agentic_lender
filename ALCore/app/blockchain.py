@@ -183,7 +183,7 @@ def tokenize_loan(
     borrower_public_id: bytes,
     audit_hash: bytes,
 ) -> dict:
-    """Mint a non-transferable LoanNote on the local Hardhat blockchain."""
+    """Mint a non-transferable LoanNote on an approved development blockchain."""
 
     web3 = get_web3()
     contract = get_loan_contract(web3)
@@ -191,12 +191,25 @@ def tokenize_loan(
     # The contract owner is the only account authorized to mint.
     owner = contract.functions.owner().call()
 
-    # Local Hardhat development only: use its unlocked owner account.
-    if web3.eth.chain_id != 31337:
-        raise ValueError("Unlocked-account minting is restricted to local Hardhat")
+    # Unlocked-account minting is restricted to approved development networks.
+    chain_id = web3.eth.chain_id
+
+    is_hardhat = chain_id == 31337
+
+    is_trusted_anvil = (
+        chain_id == 31338
+        and os.getenv("BLOCKCHAIN_ALLOW_ANVIL_UNLOCKED") == "true"
+        and web3.provider.endpoint_uri == "http://127.0.0.1:8546"
+    )
+
+    if not (is_hardhat or is_trusted_anvil):
+        raise ValueError(
+            "Unlocked-account minting is restricted to local Hardhat "
+            "or explicitly enabled Anvil"
+        )
 
     if owner not in web3.eth.accounts:
-        raise ValueError("Contract owner is not an unlocked Hardhat account")
+        raise ValueError("Contract owner is not an unlocked development account")
 
     # Prevent duplicate tokenization before submitting a transaction.
     if contract.functions.tokenizedApplications(application_hash).call():

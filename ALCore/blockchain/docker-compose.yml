@@ -1,0 +1,27 @@
+services:
+  anvil:
+    image: ghcr.io/foundry-rs/foundry@sha256:73cea6c040a2389ba81024b192450226be495638e390d3aa1a943c69b4d94610
+    container_name: agentic-lender-anvil
+    entrypoint: ["anvil"]
+    command:
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8546"
+      - --chain-id
+      - "31338"
+      - --threads
+      - "2"
+      - --state
+      - /data/state.json
+      - --state-interval
+      - "5"
+      - --preserve-historical-states
+    ports:
+      - "127.0.0.1:18546:8546"
+    volumes:
+      - blockchain-data:/data
+    restart: unless-stopped
+
+volumes:
+  blockchain-data:

@@ -3,6 +3,7 @@ import { configVariable, defineConfig } from "hardhat/config";
 
 export default defineConfig({
   plugins: [hardhatToolboxMochaEthersPlugin],
+
   solidity: {
     profiles: {
       default: {
@@ -19,15 +20,27 @@ export default defineConfig({
       },
     },
   },
+
   networks: {
     hardhatMainnet: {
       type: "edr-simulated",
       chainType: "l1",
     },
+
     hardhatOp: {
       type: "edr-simulated",
       chainType: "op",
     },
+
+    // Persistent development blockchain accessed through an SSH tunnel.
+    anvil: {
+      type: "http",
+      chainType: "l1",
+      chainId: 31338,
+      url: "http://127.0.0.1:8546",
+      accounts: "remote",
+    },
+
     sepolia: {
       type: "http",
       chainType: "l1",
