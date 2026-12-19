@@ -1,5 +1,5 @@
 import type {PortalRole} from "../types/roles";
-export type Page="system-status"|"live-detail"|"collateral"|"new-application"|"portal"|"pipeline"|"files"|"file-detail"|"audit"|"stress"|"settlement"|"about";
+export type Page="system-status"|"live-detail"|"collateral"|"new-application"|"portal"|"pipeline"|"files"|"file-detail"|"audit"|"stress"|"settlement"|"about"|"messages";
 type Link={page:Page;icon:string;label:string};
 const borrowerLinks:Link[]=[
  {page:"portal",icon:"▦",label:"Dashboard"},
@@ -8,12 +8,14 @@ const borrowerLinks:Link[]=[
 ];
 const brokerLinks:Link[]=[
  {page:"portal",icon:"▦",label:"Dashboard"},
+ {page:"messages",icon:"✉",label:"Messages"},
  {page:"pipeline",icon:"▤",label:"Assigned Pipeline"},
  {page:"files",icon:"⌑",label:"Loan Files"},
  {page:"audit",icon:"✧",label:"AI Audit"}
 ];
 const underwriterLinks:Link[]=[
  {page:"portal",icon:"▦",label:"Dashboard"},
+ {page:"messages",icon:"✉",label:"Messages"},
  {page:"pipeline",icon:"▤",label:"Loan Pipeline"},
  {page:"files",icon:"⌑",label:"Loan Assessments"},
  {page:"audit",icon:"✧",label:"AI Audit"},

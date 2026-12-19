@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {ApiError,getCoreApplication,getSavedCoreUnderwriting,displayRate,type CoreApplication,type UnderwritingResponse} from "../services/api";
+import ApplicationMessaging from "../components/ApplicationMessaging";
 import AiActions from "../components/AiActions";
 import HumanDecision from "../components/HumanDecision";
 import type {PortalRole} from "../types/roles";
@@ -141,6 +142,7 @@ export default function LiveApplicationDetail({applicationId,role,onBack}:{
     {field("Broker UID",record.brokerId??"Not assigned")}
     <p className="core-note">AL-Core checks ownership and role permissions before returning this record. UI roles do not grant access.</p>
    </div>
+   {role!=="borrower"&&status==="loaded"&&<ApplicationMessaging key={record.applicationId} applicationId={record.applicationId} role={role}/>}
   </div>}
  </section>;
 }
