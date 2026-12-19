@@ -57,12 +57,13 @@ app = FastAPI(
     version="0.1.0"
 )
 
-# Allow the local React dev app
+# Allow local React development and the approved Firebase Hosting staging site.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "https://agentic-lender-8ad70.web.app",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH"],
