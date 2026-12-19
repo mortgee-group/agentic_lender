@@ -55,6 +55,15 @@ class ReviewResponse(BaseModel):
     createdAt: datetime
 
 
+class SupportRequestDetail(SupportRequestResponse):
+    subject: str
+    message: str
+
+
+class ReviewDetail(ReviewResponse):
+    comment: str | None = None
+
+
 class UserProfileCreate(BaseModel):
     first_name: str = Field(min_length=1, max_length=30)
     last_name: str = Field(min_length=1, max_length=50)
