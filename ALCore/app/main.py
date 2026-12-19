@@ -8,12 +8,18 @@ from google.api_core.exceptions import AlreadyExists
 import httpx
 import logging
 from datetime import datetime, timezone
-from app.ai_client import assess_application, underwrite_application
+from pydantic import ValidationError
+from app.ai_client import (
+    assess_application,
+    underwrite_application,
+    predict_property_value,
+)
 from app.tokenization import (
     tokenize_approved_application,
     get_existing_tokenization,
 )
 from app.routers.messaging import router as messaging_router
+from app.routers.feedback import router as feedback_router
 from app.applications import (
     create_application,
     get_application,
@@ -23,6 +29,8 @@ from app.applications import (
     save_ai_decision,
     save_valuation,
     save_underwriter_decision,
+    fund_application,
+    close_funded_application,
 )
 from app.models import (
     UserProfile,
@@ -34,6 +42,10 @@ from app.models import (
     ApplicationStatus,
     TokenizationResponse,
     AuditVerificationResponse,
+    PropertyValuationRequest,
+    PropertyValuationResponse,
+    FundingResponse,
+    ClosureResponse,
 )
 logger = logging.getLogger(__name__)
 app = FastAPI(
@@ -56,6 +68,7 @@ app.add_middleware(
 
 # Register application-related messaging endpoints.
 app.include_router(messaging_router)
+app.include_router(feedback_router)
 
 
 @app.get("/health")
@@ -151,6 +164,61 @@ def underwriter_dashboard(
         "uid": profile.uid,
         "role": profile.role,
     }
+
+
+@app.post(
+    "/property-valuations",
+    response_model=PropertyValuationResponse,
+    tags=["Property Valuations"],
+    responses={
+        401: {"description": "Missing or invalid Firebase authentication"},
+        403: {"description": "Borrower role required"},
+        422: {"description": "Invalid property details"},
+        502: {"description": "Invalid response or error from AL-AI"},
+        503: {"description": "Property valuation service unavailable"},
+    },
+)
+async def estimate_property_value(
+    data: PropertyValuationRequest,
+    profile: UserProfile = Depends(
+        require_role(UserRole.BORROWER)
+    ),
+) -> PropertyValuationResponse:
+    """
+    Return a standalone property price estimate for a signed-in borrower.
+
+    Reuses AL-AI's Random Forest model without creating a mortgage
+    application, persisting valuation evidence or invoking underwriting.
+    """
+
+    try:
+        # Forward only validated property characteristics.
+        prediction = await predict_property_value(
+            data.model_dump(mode="json")
+        )
+
+        # Validate upstream data before returning it to Android.
+        return PropertyValuationResponse.model_validate(
+            prediction
+        )
+
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=503,
+            detail="Property valuation service is currently unavailable",
+        )
+
+    except httpx.HTTPStatusError:
+        raise HTTPException(
+            status_code=502,
+            detail="Property valuation service returned an error",
+        )
+
+    except (ValidationError, ValueError):
+        raise HTTPException(
+            status_code=502,
+            detail="Property valuation service returned an invalid response",
+        )
 
 
 @app.post("/applications", status_code=201)
@@ -479,6 +547,40 @@ def tokenize_mortgage_application(
     """Tokenize an approved mortgage on the local blockchain."""
 
     return tokenize_approved_application(
+        application_id=application_id,
+        underwriter_id=profile.uid,
+    )
+
+
+@app.post(
+    "/applications/{application_id}/fund",
+    response_model=FundingResponse,
+    tags=["Application Lifecycle"],
+    responses={409: {"description": "Funding prerequisites not satisfied"}},
+)
+def fund_mortgage_application(
+    application_id: str,
+    profile: UserProfile = Depends(require_role(UserRole.UNDERWRITER)),
+):
+    """Record simulated funding of an approved, tokenized mortgage."""
+    return fund_application(
+        application_id=application_id,
+        underwriter_id=profile.uid,
+    )
+
+
+@app.post(
+    "/applications/{application_id}/close",
+    response_model=ClosureResponse,
+    tags=["Application Lifecycle"],
+    responses={409: {"description": "Closure prerequisites not satisfied"}},
+)
+def close_mortgage_application(
+    application_id: str,
+    profile: UserProfile = Depends(require_role(UserRole.UNDERWRITER)),
+):
+    """Record simulated settlement of a funded mortgage."""
+    return close_funded_application(
         application_id=application_id,
         underwriter_id=profile.uid,
     )
