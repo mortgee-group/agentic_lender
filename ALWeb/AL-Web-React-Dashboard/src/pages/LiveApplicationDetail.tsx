@@ -1,8 +1,10 @@
 import {useEffect,useState} from "react";
 import {ApiError,getCoreApplication,getSavedCoreUnderwriting,displayRate,type CoreApplication,type UnderwritingResponse} from "../services/api";
+import ApplicationMessaging from "../components/ApplicationMessaging";
 import AiActions from "../components/AiActions";
 import HumanDecision from "../components/HumanDecision";
 import type {PortalRole} from "../types/roles";
+import OnChainSettlement from "../components/OnChainSettlement";
 
 const euro=new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR",maximumFractionDigits:0});
 const amount=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)?euro.format(n):"—";
@@ -10,8 +12,8 @@ const percent=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)
 const date=(s:string|null|undefined)=>s?s.slice(0,10):"—";
 const propertyType=(type:string)=>type.replace(/_/g," ").toLowerCase().replace(/\b\w/g,letter=>letter.toUpperCase());
 
-export default function LiveApplicationDetail({applicationId,role,onBack}:{
- applicationId:string;role:PortalRole;onBack:()=>void;
+export default function LiveApplicationDetail({applicationId,role,onBack,onOpenAudit}:{
+ applicationId:string;role:PortalRole;onBack:()=>void;onOpenAudit?:()=>void;
 }){
  const [record,setRecord]=useState<CoreApplication|null>(null);
  const [status,setStatus]=useState<"loading"|"loaded"|"error">("loading");
@@ -85,6 +87,7 @@ export default function LiveApplicationDetail({applicationId,role,onBack}:{
   </div><div className="live-detail-actions">
    <button type="button" className="btn secondary" onClick={onBack}>← Back to applications</button>
    <button type="button" className="btn secondary" onClick={()=>setReload(n=>n+1)} disabled={status==="loading"}>Refresh</button>
+   {role==="underwriter"&&onOpenAudit&&status==="loaded"&&<button type="button" className="btn secondary" onClick={onOpenAudit}>Open AI Audit</button>}
   </div></div>
   {status==="loading"&&<div className="panel pad" role="status">Loading application from AL-Core…</div>}
   {status==="error"&&<div className="panel pad auth-error" role="alert">{error}</div>}
@@ -136,11 +139,13 @@ export default function LiveApplicationDetail({applicationId,role,onBack}:{
    </div>}
    <AiActions applicationId={applicationId} lifecycleStatus={record.lifecycleStatus} role={role} onUpdated={()=>setReload(n=>n+1)} underwritingResult={underwritingResult} onUnderwritingCompleted={onUnderwritingCompleted}/>
    <HumanDecision application={record} role={role} aiResultsAvailable={status==="loaded"&&record.lifecycleStatus==="AI_DELIBERATED"&&underwritingResult?.applicationId===record.applicationId&&Boolean(underwritingResult.credit_memo&&underwritingResult.decision)} onUpdated={()=>setReload(n=>n+1)}/>
+   {role==="underwriter"&&<OnChainSettlement key={record.applicationId} application={record} ready={status==="loaded"} onUpdated={()=>setReload(n=>n+1)}/>}
    <div className="panel pad"><h2>Assignment</h2>
     {field("Borrower UID",record.borrowerId)}
     {field("Broker UID",record.brokerId??"Not assigned")}
     <p className="core-note">AL-Core checks ownership and role permissions before returning this record. UI roles do not grant access.</p>
    </div>
+   {role!=="borrower"&&status==="loaded"&&<ApplicationMessaging key={record.applicationId} applicationId={record.applicationId} role={role}/>}
   </div>}
  </section>;
 }

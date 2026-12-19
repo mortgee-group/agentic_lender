@@ -373,6 +373,20 @@ class LoanApplicationResponse(LoanApplication):
     applicationId: str
 
 
+class CollateralAssessmentResponse(BaseModel):
+    applicationId: str
+    valuationId: str
+    assessedAt: datetime | None = None
+    predicted_value: float | None = None
+    overvaluation_pct: float | None = None
+    ltv: float | None = None
+    dti: float | None = None
+    stress_tested_repayment: float | None = None
+    max_borrowing_capacity: float | None = None
+    ecb_benchmark_rate: float | None = None
+    stress_test_rate: float | None = None
+
+
 class FundingResponse(BaseModel):
     applicationId: str
     lifecycleStatus: Literal["FUNDED"]

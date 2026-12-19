@@ -1,0 +1,14 @@
+.staff-messaging-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:18px;align-items:start}
+.staff-messaging .staff-inbox,.staff-chat{min-width:0}
+.staff-conversation-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.staff-conversation-list button{display:flex;flex-direction:column;text-align:left;gap:5px;border:1px solid #aeb9c4;border-radius:8px;padding:12px;background:transparent;color:inherit;cursor:pointer;min-width:0}
+.staff-conversation-list button[aria-pressed=true]{border:2px solid #397db3;background:rgba(57,125,179,.12)}
+.staff-conversation-list strong,.staff-conversation-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.staff-conversation-list small,.staff-bubble small{opacity:.8}
+.staff-history{display:flex;flex-direction:column;gap:10px;max-height:430px;overflow:auto;padding:12px 2px;margin:12px 0}
+.staff-bubble{align-self:flex-start;border-radius:10px;padding:10px 12px;max-width:85%;background:rgba(120,130,140,.13);border:1px solid rgba(120,130,140,.3);overflow-wrap:anywhere;white-space:pre-wrap}
+.staff-bubble.outgoing{align-self:flex-end;background:rgba(57,125,179,.15);border-color:rgba(57,125,179,.5)}
+.staff-bubble p{margin:5px 0}
+.staff-chat textarea{display:block;width:100%;margin:8px 0;padding:10px;border:1px solid #9aa8b3;border-radius:8px;resize:vertical;font:inherit;color:inherit;background:transparent;box-sizing:border-box}
+.staff-messaging .btn{margin:4px 4px 4px 0}
+@media(max-width:850px){.staff-messaging-layout{grid-template-columns:1fr}}

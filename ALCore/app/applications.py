@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from google.cloud import firestore
 from google.cloud.firestore_v1 import FieldFilter
 from app.firebase import db
+from app.collateral import assessment_metrics, collateral_projection
 from app.models import (
     LoanApplication,
     LoanApplicationCreate,
@@ -252,6 +253,7 @@ def save_valuation(
         "applicationId": application_id,
         "valuationPrediction": assessment_data["predicted_value"],
         "valuationData": property_data,
+        "assessmentMetrics": assessment_metrics(assessment_data),
         "createdAt": now,
     }
 
@@ -298,6 +300,21 @@ def save_valuation(
         return valuation_ref.id
 
     return persist_valuation(transaction)
+
+
+def get_collateral_assessment(
+    application_id: str, valuation_id: str | None,
+) -> dict | None:
+    """Read only the exact valuation referenced by the authorised application."""
+    if not valuation_id or "/" in valuation_id or valuation_id in (".", ".."):
+        return None
+    snapshot = db.collection("valuations").document(valuation_id).get()
+    if not snapshot.exists:
+        return None
+    valuation = snapshot.to_dict()
+    if not valuation or valuation.get("applicationId") != application_id:
+        return None
+    return collateral_projection(application_id, valuation_id, valuation)
 
 
 def get_valuation(application_id: str) -> dict | None:

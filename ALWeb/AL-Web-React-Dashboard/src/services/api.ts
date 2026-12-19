@@ -89,6 +89,7 @@ export type CoreApplication = {
  approvedAprBasisPoints?: number | null;
  interestRateConfirmed?: boolean;
  estimatedLTV: number | null;
+ DTI?: number | null;
  riskTier: "Tier 1" | "Tier 2" | "Tier 3" | "Tier 4" | "Tier 5" | null;
  approvalLikelihood: "High" | "Medium" | "Low" | null;
  lifecycleStatus: "APPLIED" | "AI_DELIBERATED" | "UNDERWRITER_APPROVED" | "FUNDED" | "CLOSED";
@@ -130,6 +131,23 @@ export const createCoreApplication = (data: CoreApplicationCreate) =>
 /** Fetch one application using AL-Core's own record-level permission check. */
 export const getCoreApplication = (applicationId: string) =>
  coreRequest<CoreApplication>(`/applications/${encodeURIComponent(applicationId)}`);
+
+/** Persisted assessment evidence; older valuation records may omit metrics. */
+export type CollateralEvidence = {
+ applicationId: string;
+ valuationId: string;
+ assessedAt: string | null;
+ predicted_value: number | null;
+ overvaluation_pct: number | null;
+ ltv: number | null;
+ dti: number | null;
+ stress_tested_repayment: number | null;
+ max_borrowing_capacity: number | null;
+ ecb_benchmark_rate: number | null;
+ stress_test_rate: number | null;
+};
+export const getCollateralEvidence = (applicationId: string) =>
+ coreRequest<CollateralEvidence>(`/applications/${encodeURIComponent(applicationId)}/collateral-assessment`);
 
 /** The AL-Core AI routes forward responses from AL-AI.
  * The assessment response is a valuation/affordability estimate; the
