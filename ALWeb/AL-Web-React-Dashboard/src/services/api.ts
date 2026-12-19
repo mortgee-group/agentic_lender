@@ -1,5 +1,6 @@
 import { getFirebaseAuth } from "../firebase/firebase";
 import type { PortalRole } from "../types/roles";
+import {borrowerProfilePayload} from "../utils/authProfile";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ||
  "https://agentic-lender-525895646792.europe-west2.run.app").replace(/\/+$/, "");
@@ -49,20 +50,11 @@ export const verifyCoreAuthentication = () => coreRequest<{uid:string}>("/auth/m
 export const getCoreProfile = () => coreRequest<CoreProfile>("/users/me");
 export const getCoreRoleAccess = (role: PortalRole) =>
  coreRequest<{uid:string;role:PortalRole;message:string}>(`/${role}/dashboard`);
-/**
- * Temporary AL-Core development registration contract. Backend currently
- * accepts a selected role; this must be restricted before production.
- * Never take a role from an arbitrary request when authorising data access.
- */
-export const createCoreProfile = (firstName: string, lastName: string, role: PortalRole, phoneNumber = "") =>
+/** Public registration can create borrower profiles only. */
+export const createCoreProfile = (firstName: string, lastName: string, phoneNumber = "") =>
  coreRequest<CoreProfile>("/users/me", {
   method: "POST",
-  body: JSON.stringify({
-   first_name: firstName.trim(),
-   last_name: lastName.trim(),
-   phone_number: phoneNumber.trim() || null,
-   role,
-  }),
+  body: JSON.stringify(borrowerProfilePayload(firstName,lastName,phoneNumber)),
  });
 
 /** Current AL-Core GET /applications response; fields may be null until AI analysis. */

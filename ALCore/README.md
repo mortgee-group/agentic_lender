@@ -211,13 +211,7 @@ When a user registers through the backend:
 
 * Their email comes from their verified Firebase token.
 
-The supported role values are:
-
-* `borrower`
-
-* `broker`
-
-* `underwriter`
+Public registration accepts only `borrower`; broker and underwriter requests return HTTP 403. Existing staff roles are unchanged. Authorised project administrators provision staff profiles manually; see [Staff account provisioning](docs/STAFF_ACCOUNT_PROVISIONING.md).
 
 ## Available Endpoints
 
@@ -348,6 +342,8 @@ Possible responses:
 * ****400 Bad Request**** — The Firebase account has no email address.
 
 * ****401 Unauthorized**** — Missing or invalid Firebase ID token.
+
+* ****403 Forbidden**** — The request attempts to self-register a privileged role.
 
 * ****409 Conflict**** — A profile already exists for this user.
 

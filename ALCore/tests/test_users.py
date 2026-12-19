@@ -110,16 +110,16 @@ def test_register_user_as_borrower(monkeypatch):
 
 
 @pytest.mark.parametrize("role", ["broker", "underwriter"])
-def test_register_user_with_selected_role(monkeypatch, role):
+def test_register_user_rejects_privileged_role(monkeypatch, role):
     app.dependency_overrides[verify_firebase_token] = lambda: {
         "uid": "test-user-123",
         "email": "test@example.com"
     }
 
-    monkeypatch.setattr(
-        "app.main.create_user_profile",
-        lambda profile: profile
-    )
+    def forbidden_write(profile):
+        pytest.fail("A privileged self-registration must not write a profile")
+
+    monkeypatch.setattr("app.main.create_user_profile", forbidden_write)
 
     try:
         response = client.post(
@@ -130,19 +130,24 @@ def test_register_user_with_selected_role(monkeypatch, role):
                 "role": role
             }
         )
-
-        assert response.status_code == 201
-
-        data = response.json()
-
-        assert data["role"] == role
-        assert data["display_name"] == "John Conner"
-        assert data["first_name"] == "John"
-        assert data["last_name"] == "Conner"
-        assert data["phone_number"] is None
-
+        assert response.status_code == 403
+        assert response.json()["detail"] == "Self-registration is restricted to borrowers"
     finally:
-        app.dependency_overrides.clear()        
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("role", [UserRole.BROKER, UserRole.UNDERWRITER])
+def test_existing_staff_profile_remains_readable(monkeypatch, role):
+    app.dependency_overrides[verify_firebase_token] = lambda: {"uid": "staff-123"}
+    profile = UserProfile(uid="staff-123", email="staff@example.com", role=role)
+    monkeypatch.setattr("app.main.get_user_profile", lambda uid: profile)
+    try:
+        response = client.get("/users/me")
+        assert response.status_code == 200
+        assert response.json()["uid"] == "staff-123"
+        assert response.json()["role"] == role.value
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_register_user_already_exists(monkeypatch):
