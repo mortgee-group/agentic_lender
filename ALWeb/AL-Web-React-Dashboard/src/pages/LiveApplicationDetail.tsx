@@ -11,8 +11,8 @@ const percent=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)
 const date=(s:string|null|undefined)=>s?s.slice(0,10):"—";
 const propertyType=(type:string)=>type.replace(/_/g," ").toLowerCase().replace(/\b\w/g,letter=>letter.toUpperCase());
 
-export default function LiveApplicationDetail({applicationId,role,onBack}:{
- applicationId:string;role:PortalRole;onBack:()=>void;
+export default function LiveApplicationDetail({applicationId,role,onBack,onOpenAudit}:{
+ applicationId:string;role:PortalRole;onBack:()=>void;onOpenAudit?:()=>void;
 }){
  const [record,setRecord]=useState<CoreApplication|null>(null);
  const [status,setStatus]=useState<"loading"|"loaded"|"error">("loading");
@@ -86,6 +86,7 @@ export default function LiveApplicationDetail({applicationId,role,onBack}:{
   </div><div className="live-detail-actions">
    <button type="button" className="btn secondary" onClick={onBack}>← Back to applications</button>
    <button type="button" className="btn secondary" onClick={()=>setReload(n=>n+1)} disabled={status==="loading"}>Refresh</button>
+   {role==="underwriter"&&onOpenAudit&&status==="loaded"&&<button type="button" className="btn secondary" onClick={onOpenAudit}>Open AI Audit</button>}
   </div></div>
   {status==="loading"&&<div className="panel pad" role="status">Loading application from AL-Core…</div>}
   {status==="error"&&<div className="panel pad auth-error" role="alert">{error}</div>}
