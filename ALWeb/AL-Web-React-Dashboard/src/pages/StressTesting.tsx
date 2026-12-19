@@ -71,18 +71,16 @@ export default function StressTesting(){
   <div className="flex-between"><div><span className="eyebrow">Underwriter workspace · Scenario analysis</span>
    <h1 className="page-title">Macro Stress Testing</h1>
    <p className="subtitle">Explore mortgage sensitivity to interest-rate shocks and property-market downturns.</p>
-  </div><span className="status demo">Local simulation · No AI inference</span></div>
-  <div className="notice"><strong>Scenario analysis only.</strong> The simulator can populate financial inputs from a live AL-Core application,
-   but its calculations run locally. It does not call AL-AI, use its ML valuation, change Firestore records or make a lending decision.
-   The seller's asking price is a <strong>proxy</strong> for property value, and the initial interest rate is an <strong>editable assumption</strong>.
-   Existing debt is treated as annual debt service, following the AL-AI calculation.</div>
+  </div><span className="status demo">{mode==="portfolio"?"ML-backed portfolio scenario":"Local simulation · No AI inference"}</span></div>
+  <div className="notice"><strong>Scenario analysis only.</strong> {mode==="portfolio"?
+   "The portfolio scenario uses AL-AI's current Random Forest property predictions through AL-Core, with a shared assumed interest rate.":
+   "The single-mortgage calculator runs locally using an entered property value (the seller asking price when loaded from an application) and an editable assumed interest rate."}
+   {" "}Existing debt is treated as annual debt service. Neither mode changes Firestore records or makes a lending decision.</div>
   <div className="stress-mode" role="group" aria-label="Stress testing mode">
    <button type="button" className="btn secondary" aria-pressed={mode==="single"} onClick={()=>setMode("single")}>Single mortgage</button>
    <button type="button" className="btn secondary" aria-pressed={mode==="portfolio"} onClick={()=>setMode("portfolio")}>Entire active portfolio</button>
   </div>
-  {mode==="portfolio"?<><div className="stress-portfolio-refresh"><button type="button" className="btn secondary" disabled={recordsStatus==="loading"} onClick={()=>setRefresh(n=>n+1)}>Refresh applications</button></div>
-   {recordsStatus==="error"&&<p className="auth-error" role="alert">{recordsError}</p>}
-   <PortfolioStressTesting key={refresh} applications={records} status={recordsStatus}/></>:<>
+  {mode==="portfolio"?<PortfolioStressTesting/>:<>
   <section className="panel pad stress-source" aria-label="Select an application">
    <div className="flex-between"><div><h2>Mortgage application</h2><p className="core-note">Select an authorised AL-Core application or continue with the fictional example.</p></div>
     <button className="btn secondary" type="button" disabled={recordsStatus==="loading"} onClick={()=>setRefresh(n=>n+1)}>Refresh applications</button></div>
