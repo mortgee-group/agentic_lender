@@ -24,6 +24,7 @@ from app.applications import (
     create_application,
     get_application,
     get_ai_decision,
+    get_collateral_assessment,
     has_valuation,
     list_applications_for_user,
     save_ai_decision,
@@ -45,6 +46,7 @@ from app.models import (
     PropertyValuationRequest,
     PropertyValuationResponse,
     FundingResponse,
+    CollateralAssessmentResponse,
     ClosureResponse,
 )
 logger = logging.getLogger(__name__)
@@ -307,6 +309,26 @@ def list_applications(
         uid=profile.uid,
         role=profile.role.value,
     )
+
+
+@app.get(
+    "/applications/{application_id}/collateral-assessment",
+    response_model=CollateralAssessmentResponse,
+)
+def retrieve_collateral_assessment(
+    application_id: str,
+    profile: UserProfile = Depends(
+        require_role(UserRole.BROKER, UserRole.UNDERWRITER)
+    ),
+):
+    """Return saved collateral evidence without rerunning assessment or AI."""
+    application = get_authorized_application(application_id, profile)
+    evidence = get_collateral_assessment(application_id, application.valuationId)
+    if evidence is None:
+        raise HTTPException(
+            status_code=404, detail="Saved collateral assessment not found"
+        )
+    return evidence
 
 
 @app.post("/applications/{application_id}/assess")
