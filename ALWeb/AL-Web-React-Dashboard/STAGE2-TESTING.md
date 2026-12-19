@@ -1,5 +1,7 @@
 # Stage 2 — Loan Origination Pipeline
 
+> **Historical prototype document:** This describes an earlier demo stage and is not the current authentication, setup, role access or testing procedure. Use the [current README](README.md) and [final acceptance guide](docs/FINAL_ACCEPTANCE_TESTS.md) for the merged application.
+
 This stage uses fictional loan applications from `src/data/sampleApplications.ts`. There is no API persistence, automatic underwriting or blockchain interaction. UI filtering is not a security boundary; **AL-Core must enforce assignment permissions** on future endpoints.
 
 ## Start

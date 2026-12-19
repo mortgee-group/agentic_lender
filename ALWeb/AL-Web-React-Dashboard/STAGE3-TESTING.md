@@ -1,5 +1,7 @@
 # Stage 3 — Navigation cleanup and AI Audit console
 
+> **Historical prototype document:** This describes an earlier demo stage and is not the current authentication, setup, role access or testing procedure. Use the [current README](README.md) and [final acceptance guide](docs/FINAL_ACCEPTANCE_TESTS.md) for the merged application.
+
 Run in `ALWeb/AL-Web-React-Dashboard`:
 
 ```powershell
