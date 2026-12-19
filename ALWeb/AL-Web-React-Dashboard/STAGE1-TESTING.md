@@ -1,5 +1,7 @@
 # Stage 1: Broker / Underwriter Portal
 
+> **Historical prototype document:** This describes an earlier demo stage and is not the current authentication, setup, role access or testing procedure. Use the [current README](README.md) and [final acceptance guide](docs/FINAL_ACCEPTANCE_TESTS.md) for the merged application.
+
 This is a **local demonstration**, not a production authorisation system. Loan applications are fictional and kept in `src/data/sampleApplications.ts`.
 
 ## Run
