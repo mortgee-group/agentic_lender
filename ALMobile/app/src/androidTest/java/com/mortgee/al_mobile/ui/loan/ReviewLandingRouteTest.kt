@@ -31,6 +31,7 @@ import com.mortgee.al_mobile.data.session.SessionState
 import com.mortgee.al_mobile.di.NetworkModule
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
 import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
+import com.mortgee.al_mobile.ui.note.TokenizationNoteRouteViewModel
 import com.mortgee.al_mobile.ui.reviews.ReviewDraft
 import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
@@ -95,6 +96,9 @@ class ReviewLandingRouteTest {
                 BorrowerConversationSelectionViewModel::class.java -> BorrowerConversationSelectionViewModel(
                     sessions, getMetadata = { _, _ -> error("No conversation metadata expected") },
                 ) as T
+                TokenizationNoteRouteViewModel::class.java -> TokenizationNoteRouteViewModel(
+                    sessions, { _, _ -> error("No note read expected") },
+                ) as T
                 ReviewRouteViewModel::class.java -> ReviewRouteViewModel(
                     ApiClient(retrofit), DefaultPrivateTokenSeam(sessionOwner, auth, "https://fixture.invalid/"),
                     sessionOwner,
@@ -125,6 +129,7 @@ class ReviewLandingRouteTest {
         provider[BorrowerConversationThreadLifecycleViewModel::class.java]
         provider[ConversationStartViewModel::class.java]
         provider[BorrowerConversationSelectionViewModel::class.java]
+        provider[TokenizationNoteRouteViewModel::class.java]
         val review = provider[ReviewRouteViewModel::class.java]
         provider[PropertyValuationViewModel::class.java]
         val support = provider[SupportViewModel::class.java]

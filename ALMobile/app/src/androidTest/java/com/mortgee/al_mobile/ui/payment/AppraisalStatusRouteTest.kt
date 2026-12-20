@@ -35,6 +35,7 @@ import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
 import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
+import com.mortgee.al_mobile.ui.note.TokenizationNoteRouteViewModel
 import com.mortgee.al_mobile.ui.support.SupportViewModel
 import com.mortgee.al_mobile.di.NetworkModule
 import okhttp3.OkHttpClient
@@ -82,9 +83,9 @@ class AppraisalStatusRouteTest {
                     LoanApplicationRepository { _, _ -> LoanSubmitResult.NotSent }, sessions) as T
                 ApplicationStatusViewModel::class.java -> ApplicationStatusViewModel(
                     fetch = { Result.success(listOf(
-                        ApplicationStatusDto("mine", "APPLIED", borrowerId = session.uid),
-                        ApplicationStatusDto("foreign", "APPLIED", borrowerId = "other"),
-                        ApplicationStatusDto("closed", "CLOSED", borrowerId = session.uid),
+                        ApplicationStatusDto("mine", "APPLIED", rawBorrowerId = session.uid),
+                        ApplicationStatusDto("foreign", "APPLIED", rawBorrowerId = "other"),
+                        ApplicationStatusDto("closed", "CLOSED", rawBorrowerId = session.uid),
                     )) },
                     sessions = sessions,
                 ) as T
@@ -99,6 +100,9 @@ class AppraisalStatusRouteTest {
                 SupportViewModel::class.java -> SupportViewModel(sessions) { _, _ ->
                     error("No support submission expected")
                 } as T
+                TokenizationNoteRouteViewModel::class.java -> TokenizationNoteRouteViewModel(
+                    sessions, { _, _ -> error("No note read expected") },
+                ) as T
                 AppraisalPaymentRouteViewModel::class.java -> AppraisalPaymentRouteViewModel(
                     sessions, { scope, op, guard ->
                         assertTrue(guard(scope))
@@ -121,6 +125,7 @@ class AppraisalStatusRouteTest {
         val payment = provider[AppraisalPaymentRouteViewModel::class.java]
         provider[ReviewRouteViewModel::class.java]
         provider[SupportViewModel::class.java]
+        provider[TokenizationNoteRouteViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner {
             override val viewModelStore = store
         }

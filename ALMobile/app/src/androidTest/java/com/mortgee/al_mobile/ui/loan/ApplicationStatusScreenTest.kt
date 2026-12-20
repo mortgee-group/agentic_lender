@@ -232,9 +232,9 @@ class ApplicationStatusScreenTest {
     fun onlyOwnedAppliedRowShowsPaymentEntryAndContactsRemainAvailable() {
         var opened: String? = null
         var state by mutableStateOf<ApplicationStatusUiState>(ApplicationStatusUiState.Loaded(key, listOf(
-            ApplicationStatusDto("mine", "APPLIED", borrowerId = key.uid),
-            ApplicationStatusDto("foreign", "APPLIED", borrowerId = "other"),
-            ApplicationStatusDto("closed", "CLOSED", borrowerId = key.uid),
+            ApplicationStatusDto("mine", "APPLIED", rawBorrowerId = key.uid),
+            ApplicationStatusDto("foreign", "APPLIED", rawBorrowerId = "other"),
+            ApplicationStatusDto("closed", "CLOSED", rawBorrowerId = key.uid),
             ApplicationStatusDto("unknown-owner", "APPLIED"),
         )))
         composeRule.setContent {

@@ -12,7 +12,7 @@ import org.junit.Test
 class AppraisalStatusSelectionGateTest {
     private val key = SessionKey("borrower", 1)
     private val current = SessionState.Authenticated(key, key.uid, "borrower@example.invalid", BackendRole.BORROWER)
-    private val row = ApplicationStatusDto("app_1", "APPLIED", borrowerId = key.uid)
+    private val row = ApplicationStatusDto("app_1", "APPLIED", rawBorrowerId = key.uid)
     private val loaded = ApplicationStatusUiState.Loaded(key, listOf(row))
     private fun scope(status: ApplicationStatusUiState = loaded, live: SessionState? = current,
         openOwner: SessionKey? = key, applicationId: String = row.applicationId, host: Boolean = true) =
@@ -20,7 +20,7 @@ class AppraisalStatusSelectionGateTest {
 
     @Test fun onlyUniqueExplicitlyOwnedAppliedRowIsEligible() {
         assertEquals(AppraisalRequestScope(key, row.applicationId), scope())
-        for (invalid in listOf(row.copy(borrowerId = null), row.copy(borrowerId = "other"),
+        for (invalid in listOf(row.copy(rawBorrowerId = null), row.copy(rawBorrowerId = "other"),
             row.copy(lifecycleStatus = "AI_DELIBERATED"), row.copy(lifecycleStatus = "CLOSED"),
             row.copy(underwriterDecision = "REJECTED"), row.copy(lifecycleStatus = "UNKNOWN"))) {
             assertNull(scope(loaded.copy(rows = listOf(invalid))))
