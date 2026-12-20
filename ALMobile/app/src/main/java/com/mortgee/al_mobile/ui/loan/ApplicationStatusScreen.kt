@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mortgee.al_mobile.ui.note.eligibleNoteRow
 import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
 import java.text.NumberFormat
@@ -41,6 +42,7 @@ fun ApplicationStatusScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenContacts: ((String) -> Unit)? = null,
+    onOpenDigitalLoanNote: ((String) -> Unit)? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val percent = remember(locale) {
@@ -114,6 +116,18 @@ fun ApplicationStatusScreen(
                                             .semantics { contentDescription = contactsDescription },
                                     ) {
                                         Text(stringResource(R.string.application_status_contacts))
+                                    }
+                                }
+                                if (onOpenDigitalLoanNote != null &&
+                                    eligibleNoteRow(state.owner, state.rows, row.applicationId)
+                                ) {
+                                    val description = stringResource(R.string.note_status_action_for, row.applicationId)
+                                    OutlinedButton(
+                                        onClick = { onOpenDigitalLoanNote(row.applicationId) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                            .semantics { contentDescription = description },
+                                    ) {
+                                        Text(stringResource(R.string.note_status_action))
                                     }
                                 }
                                 Text(

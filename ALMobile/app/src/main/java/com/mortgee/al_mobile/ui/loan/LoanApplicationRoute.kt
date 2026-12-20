@@ -43,6 +43,9 @@ import com.mortgee.al_mobile.ui.messaging.MessagingContactsPane
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsUiState
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsViewModel
 import com.mortgee.al_mobile.ui.messaging.StartStatus
+import com.mortgee.al_mobile.ui.note.TokenizationNoteRoute
+import com.mortgee.al_mobile.ui.note.TokenizationNoteRouteViewModel
+import com.mortgee.al_mobile.ui.note.eligibleTokenizationScope
 
 internal class ContactsSelection(
     val owner: SessionKey,
@@ -394,6 +397,10 @@ fun LoanApplicationRoute(
         (onConversationAuthorized != null || localThreadEnabled)
     val contactsLifecycleViewModel: BorrowerContactsLifecycleViewModel = hiltViewModel()
     val statusViewModel: ApplicationStatusViewModel = hiltViewModel()
+    val noteViewModel: TokenizationNoteRouteViewModel? = if (sessionOwner != null) {
+        hiltViewModel()
+    } else null
+    val noteSelection = noteViewModel?.hostSelection?.current?.collectAsStateWithLifecycle()?.value
     val startViewModel: ConversationStartViewModel? = if (messagingBridgeEnabled) {
         hiltViewModel()
     } else {
@@ -420,6 +427,18 @@ fun LoanApplicationRoute(
     val isLoanFormOpen = state.phase != LoanPhase.CLOSED && state.owner == key
     val isBorrower = authenticatedState.role == BackendRole.BORROWER &&
         (sessionOwner == null || liveBorrowerKey == key)
+
+    val noteHostAvailable = isBorrower && !isLoanFormOpen &&
+        contactsLifecycleViewModel.gate.activeFor(key, isBorrower, openOwner) == null
+    val activeNote = noteSelection?.takeIf { selection ->
+        eligibleTokenizationScope(key, liveSessionState, openOwner, statuses,
+            selection.scope.applicationId, noteHostAvailable) == selection.scope
+    }
+    LaunchedEffect(noteSelection, activeNote, noteViewModel) {
+        if (noteSelection != null && activeNote == null) {
+            noteViewModel?.closeSelection(noteSelection)
+        }
+    }
 
     val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
     val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
@@ -505,6 +524,24 @@ fun LoanApplicationRoute(
                     selectionViewModel = selectionViewModel,
                     modifier = modifier,
                 )
+            } else if (activeNote != null && noteViewModel != null) {
+                TokenizationNoteRoute(
+                    expected = activeNote.scope,
+                    routeToken = activeNote,
+                    isAuthorized = { requested ->
+                        val currentLoan = viewModel.state.value
+                        val currentOpen = statusViewModel.openOwner.value
+                        val hostAvailable = (currentLoan.phase == LoanPhase.CLOSED || currentLoan.owner != key) &&
+                            contactsGate.activeFor(key, true, currentOpen) == null
+                        requested == activeNote.scope && noteViewModel.hostSelection.isCurrent(activeNote) &&
+                            eligibleTokenizationScope(key, sessionOwner?.sessionState?.value, currentOpen,
+                                statusViewModel.state.value, activeNote.scope.applicationId, hostAvailable) ==
+                            activeNote.scope
+                    },
+                    viewModel = noteViewModel,
+                    onBack = { noteViewModel.closeSelection(activeNote) },
+                    modifier = modifier,
+                )
             } else {
                 BackHandler(enabled = activeSelection == null, onBack = close)
                 ApplicationStatusScreen(
@@ -534,6 +571,18 @@ fun LoanApplicationRoute(
                     } else {
                         null
                     },
+                    onOpenDigitalLoanNote = if (noteHostAvailable && noteViewModel != null && sessionOwner != null) {
+                        { applicationId ->
+                            val currentLoan = viewModel.state.value
+                            val currentOpen = statusViewModel.openOwner.value
+                            val live = sessionOwner.sessionState.value
+                            val hostAvailable = authenticatedState.role == BackendRole.BORROWER &&
+                                (currentLoan.phase == LoanPhase.CLOSED || currentLoan.owner != key) &&
+                                contactsGate.activeFor(key, true, currentOpen) == null
+                            eligibleTokenizationScope(key, live, currentOpen, statusViewModel.state.value,
+                                applicationId, hostAvailable)?.let(noteViewModel.hostSelection::open)
+                        }
+                    } else null,
                 )
 
                 if (activeSelection != null) {

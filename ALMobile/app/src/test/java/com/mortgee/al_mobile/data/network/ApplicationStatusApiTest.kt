@@ -58,6 +58,7 @@ class ApplicationStatusApiTest {
                         applicationId = "a1",
                         lifecycleStatus = "APPLIED",
                         underwriterDecision = null,
+                        rawBorrowerId = "fixture-borrower",
                     ),
                     ApplicationStatusDto(
                         applicationId = "a2",

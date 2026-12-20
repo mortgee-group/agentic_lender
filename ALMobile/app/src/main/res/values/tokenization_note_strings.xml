@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="note_status_action">Digital loan note</string>
+    <string name="note_status_action_for">Digital loan note for application %1$s</string>
+    <string name="note_route_application">Application ID: %1$s</string>
+    <string name="note_route_back">Back</string>
+    <string name="note_title">Mortgage note</string>
+    <string name="note_loading">Checking note status…</string>
+    <string name="note_pending">Tokenization pending</string>
+    <string name="note_completed_stored">Completed note record</string>
+    <string name="note_completed_explanation">The lender has stored a completed tokenization record. This does not independently verify the blockchain.</string>
+    <string name="note_not_returned">No note record returned.</string>
+    <string name="note_denied">Note access denied.</string>
+    <string name="note_unavailable">Note status unavailable.</string>
+    <string name="note_refresh">Refresh note status</string>
+</resources>
