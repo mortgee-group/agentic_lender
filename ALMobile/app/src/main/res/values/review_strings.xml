@@ -1,0 +1,27 @@
+<resources>
+    <string name="review_back">Back</string>
+    <string name="review_title">Rate our service</string>
+    <string name="review_rating_label">Rating (required)</string>
+    <string name="review_rating_option">%1$d of 5</string>
+    <string name="review_rating_required">Select a rating to continue.</string>
+    <string name="review_comment_label">Comment (optional)</string>
+    <string name="review_comment_count">%1$d / %2$d characters</string>
+    <string name="review_comment_too_long">Shorten the comment to 1,000 characters, excluding surrounding spaces.</string>
+    <string name="review_comment_privacy">Do not include personal or financial information.</string>
+    <string name="review_submit">Submit review</string>
+    <string name="review_sending">Submitting review…</string>
+    <string name="review_confirmed">Review submitted</string>
+    <string name="review_unconfirmed">Submission not confirmed. Your draft is retained. Do not submit again.</string>
+    <string name="review_invalid">Review not accepted. Check your rating and comment.</string>
+    <string name="review_denied">Review not accepted. Your account is not permitted to submit it.</string>
+    <string name="review_not_sent">Review not sent. Check your connection and try again.</string>
+    <string name="review_unavailable">Review is unavailable.</string>
+    <string name="review_discard_title">Discard review draft?</string>
+    <string name="review_discard_message">Your unsent rating and comment will be cleared.</string>
+    <string name="review_discard_action">Discard and leave</string>
+    <string name="review_keep_editing">Keep editing</string>
+    <string name="review_pending_leave_title">Leave this review?</string>
+    <string name="review_pending_leave_message">The review may already have been saved. Your draft will remain in this session. Do not send it again.</string>
+    <string name="review_pending_leave_action">Leave and keep draft</string>
+    <string name="review_stay">Stay here</string>
+</resources>
