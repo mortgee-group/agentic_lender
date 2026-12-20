@@ -70,11 +70,16 @@ class LoanApplicationScreenTest {
         composeRule.onNodeWithText("No").assertIsNotSelected()
         assertEquals(0, composeRule.onAllNodesWithTag(LoanField.DEBT.path).fetchSemanticsNodes().size)
 
-        // Tap Yes -> debt field appears; enter "10000"
+        composeRule.onNodeWithText("Total existing debt repayments per year (€)").assertDoesNotExist()
+        composeRule.onNodeWithText("Enter total annual repayments, not outstanding balance. For fixed monthly payments, multiply by 12.").assertDoesNotExist()
+
+        // Tap Yes -> annual debt field and helper appear; enter "10000"
         composeRule.onNodeWithText("Yes").performClick()
         composeRule.onNodeWithText("Yes").assertIsSelected()
         composeRule.onNodeWithText("No").assertIsNotSelected()
         composeRule.onNodeWithTag(LoanField.DEBT.path).assertIsDisplayed()
+        composeRule.onNodeWithText("Total existing debt repayments per year (€)").assertIsDisplayed()
+        composeRule.onNodeWithText("Enter total annual repayments, not outstanding balance. For fixed monthly payments, multiply by 12.").assertIsDisplayed()
         composeRule.onNodeWithTag(LoanField.DEBT.path).performTextInput("10000")
         assertEquals("10000", draft[LoanField.DEBT])
 
@@ -96,6 +101,8 @@ class LoanApplicationScreenTest {
         composeRule.onNodeWithText("Yes").assertIsNotSelected()
         assertEquals(0, composeRule.onAllNodesWithTag(LoanField.DEBT.path).fetchSemanticsNodes().size)
         assertEquals("", draft[LoanField.DEBT])
+        composeRule.onNodeWithText("Total existing debt repayments per year (€)").assertDoesNotExist()
+        composeRule.onNodeWithText("Enter total annual repayments, not outstanding balance. For fixed monthly payments, multiply by 12.").assertDoesNotExist()
 
         // Tap Yes again -> debt field reappears empty while other 4 financial fields stay intact
         composeRule.onNodeWithText("Yes").performClick()
@@ -125,6 +132,24 @@ class LoanApplicationScreenTest {
         assertEquals(editsBeforeDisable, editCount)
         assertEquals(choicesBeforeDisable, debtChoiceCount)
         assertEquals(true, draft.hasDebt)
+    }
+
+    @Test
+    fun annualDebtHelpAndValidationErrorStayVisibleTogether() {
+        composeRule.setContent {
+            LoanFinanceFields(
+                draft = LoanDraft().chooseDebt(true).edit(LoanField.DEBT, "-1"),
+                errors = mapOf(LoanField.DEBT to "Enter a non-negative amount in euros."),
+                enabled = true,
+                onEdit = { _, _ -> },
+                onDebt = {},
+            )
+        }
+
+        composeRule.onNodeWithTag(LoanField.DEBT.path).assertIsDisplayed().assertTextContains("-1")
+        composeRule.onNodeWithText("Total existing debt repayments per year (€)").assertIsDisplayed()
+        composeRule.onNodeWithText("Enter total annual repayments, not outstanding balance. For fixed monthly payments, multiply by 12.").assertIsDisplayed()
+        composeRule.onNodeWithText("Enter a non-negative amount in euros.").assertIsDisplayed()
     }
 
     @Test
