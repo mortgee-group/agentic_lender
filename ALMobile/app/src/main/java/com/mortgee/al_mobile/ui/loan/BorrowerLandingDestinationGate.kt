@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 internal enum class LandingDestination {
     REVIEW,
     VALUATION,
+    SUPPORT,
 }
 
 internal sealed interface LandingDestinationState {

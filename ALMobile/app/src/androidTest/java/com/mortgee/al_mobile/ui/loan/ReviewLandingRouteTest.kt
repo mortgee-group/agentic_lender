@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModel
@@ -33,6 +34,7 @@ import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
 import com.mortgee.al_mobile.ui.reviews.ReviewDraft
 import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
+import com.mortgee.al_mobile.ui.support.SupportViewModel
 import com.mortgee.al_mobile.ui.valuation.PropertyValuationViewModel
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -105,6 +107,9 @@ class ReviewLandingRouteTest {
                         NetworkModule.provideMoshi(),
                     ),
                 ) as T
+                SupportViewModel::class.java -> SupportViewModel(sessions) { _, _ ->
+                    error("No support submission expected")
+                } as T
                 else -> error("Unexpected ViewModel: $modelClass")
             }
         }
@@ -117,6 +122,7 @@ class ReviewLandingRouteTest {
         provider[BorrowerConversationSelectionViewModel::class.java]
         val review = provider[ReviewRouteViewModel::class.java]
         provider[PropertyValuationViewModel::class.java]
+        val support = provider[SupportViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner { override val viewModelStore = store }
 
         try {
@@ -128,6 +134,15 @@ class ReviewLandingRouteTest {
                     }
                 }
             }
+            // Exercise the real host, not only a standalone support screen.
+            composeRule.onNodeWithText("Support").performScrollTo().performClick()
+            composeRule.onNodeWithText("Subject (required)").assertExists()
+            composeRule.onNodeWithText("Check property value").assertDoesNotExist()
+            composeRule.onNodeWithText("Rate our service").assertDoesNotExist()
+            composeRule.onNodeWithContentDescription("Back").performClick()
+            composeRule.onNodeWithText("Check property value").performScrollTo().performClick()
+            composeRule.onNodeWithText("Property valuation").assertIsDisplayed()
+            composeRule.onNodeWithTag("valuation_back").performScrollTo().performClick()
             composeRule.onNodeWithText("Rate our service").performScrollTo().performClick()
             composeRule.onNodeWithText("Submit review").performScrollTo().assertIsDisplayed()
             composeRule.runOnIdle {
@@ -179,6 +194,30 @@ class ReviewLandingRouteTest {
             composeRule.onNodeWithText("Check property value").performScrollTo().performClick()
             composeRule.onNodeWithText("Property valuation").assertIsDisplayed()
             composeRule.onNodeWithTag("valuation_back").performScrollTo().performClick()
+            composeRule.onNodeWithText("Rate our service").performScrollTo().assertIsDisplayed()
+
+            // The retained support draft is scoped to the current session, even
+            // when the shared destination gate is cleared on account invalidation.
+            composeRule.onNodeWithText("Support").performScrollTo().performClick()
+            composeRule.onNodeWithText("Subject (required)").assertExists()
+            composeRule.runOnIdle {
+                val owner = authState.key
+                support.edit(owner, support.state.value, "Synthetic", "Old support fixture")
+                assertTrue(support.state.value.dirty)
+                runBlocking { sessionOwner.invalidateSession() }
+            }
+            composeRule.onNodeWithText("Old support fixture").assertDoesNotExist()
+            composeRule.onNodeWithText("Support").assertDoesNotExist()
+            composeRule.onNodeWithText("Rate our service").assertDoesNotExist()
+            composeRule.onNodeWithText("Check property value").assertDoesNotExist()
+            composeRule.runOnIdle { authState = runBlocking { establish() } }
+            composeRule.onNodeWithText("Support").performScrollTo().performClick()
+            composeRule.onNodeWithText("Subject (required)").assertExists()
+            composeRule.runOnIdle {
+                assertEquals(authState.key, support.state.value.owner)
+                assertFalse(support.state.value.dirty)
+            }
+            composeRule.onNodeWithContentDescription("Back").performClick()
             composeRule.onNodeWithText("Rate our service").performScrollTo().assertIsDisplayed()
         } finally {
             composeRule.runOnIdle { store.clear() }

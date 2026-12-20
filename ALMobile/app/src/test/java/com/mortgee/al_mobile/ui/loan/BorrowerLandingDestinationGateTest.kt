@@ -753,4 +753,259 @@ class BorrowerLandingDestinationGateTest {
         )
         assertSame(idleAfterDiscard, gate.state.value)
     }
+
+    @Test
+    fun `all three destination pairs are mutually exclusive in all orders`() {
+        val auth = borrowerState(borrowerKeyA)
+        val allDestinations = listOf(
+            LandingDestination.REVIEW,
+            LandingDestination.VALUATION,
+            LandingDestination.SUPPORT,
+        )
+        val orders = listOf(
+            LandingDestination.REVIEW to LandingDestination.VALUATION,
+            LandingDestination.VALUATION to LandingDestination.REVIEW,
+            LandingDestination.REVIEW to LandingDestination.SUPPORT,
+            LandingDestination.SUPPORT to LandingDestination.REVIEW,
+            LandingDestination.VALUATION to LandingDestination.SUPPORT,
+            LandingDestination.SUPPORT to LandingDestination.VALUATION,
+        )
+
+        orders.forEach { (firstDest, secondDest) ->
+            val gate = BorrowerLandingDestinationGate(expectedOwner = borrowerKeyA)
+            val idle1 = gate.currentIdle()
+
+            val firstOpen = gate.tryOpen(
+                expectedIdle = idle1,
+                capturedOwner = borrowerKeyA,
+                destination = firstDest,
+                authenticatedState = auth,
+                liveSessionState = auth,
+                hasLiveSessionOwner = true,
+                isLoanFormOpen = false,
+                isStatusOpen = false,
+            )
+            assertNotNull(firstOpen)
+            assertEquals(firstDest, firstOpen!!.destination)
+            assertEquals(1L, firstOpen.openingToken)
+
+            // While firstDest is active, opening any destination (same or other two) is rejected.
+            allDestinations.forEach { candidate ->
+                assertNull(
+                    gate.tryOpen(
+                        expectedIdle = idle1,
+                        capturedOwner = borrowerKeyA,
+                        destination = candidate,
+                        authenticatedState = auth,
+                        liveSessionState = auth,
+                        hasLiveSessionOwner = true,
+                        isLoanFormOpen = false,
+                        isStatusOpen = false,
+                    ),
+                )
+            }
+            assertSame(firstOpen, gate.state.value)
+
+            // Close first destination, verify fresh idle, and verify stale idle1 cannot steal route.
+            assertTrue(gate.close(firstOpen))
+            val idle2 = gate.currentIdle()
+            assertNotSame(idle1, idle2)
+            assertNotEquals(idle1.landingToken, idle2.landingToken)
+            assertNull(
+                gate.tryOpen(
+                    expectedIdle = idle1,
+                    capturedOwner = borrowerKeyA,
+                    destination = secondDest,
+                    authenticatedState = auth,
+                    liveSessionState = auth,
+                    hasLiveSessionOwner = true,
+                    isLoanFormOpen = false,
+                    isStatusOpen = false,
+                ),
+            )
+
+            // Open second destination with fresh idle2.
+            val secondOpen = gate.tryOpen(
+                expectedIdle = idle2,
+                capturedOwner = borrowerKeyA,
+                destination = secondDest,
+                authenticatedState = auth,
+                liveSessionState = auth,
+                hasLiveSessionOwner = true,
+                isLoanFormOpen = false,
+                isStatusOpen = false,
+            )
+            assertNotNull(secondOpen)
+            assertEquals(secondDest, secondOpen!!.destination)
+            assertEquals(2L, secondOpen.openingToken)
+            assertSame(secondOpen, gate.state.value)
+
+            // While secondDest is active, stale idle tokens cannot open any destination.
+            allDestinations.forEach { candidate ->
+                assertNull(
+                    gate.tryOpen(
+                        expectedIdle = idle2,
+                        capturedOwner = borrowerKeyA,
+                        destination = candidate,
+                        authenticatedState = auth,
+                        liveSessionState = auth,
+                        hasLiveSessionOwner = true,
+                        isLoanFormOpen = false,
+                        isStatusOpen = false,
+                    ),
+                )
+            }
+            assertSame(secondOpen, gate.state.value)
+
+            assertTrue(gate.close(secondOpen))
+            val idle3 = gate.currentIdle()
+            assertNotSame(idle2, idle3)
+            assertNotEquals(idle2.landingToken, idle3.landingToken)
+        }
+    }
+
+    @Test
+    fun `stale support back after reopen or other destination is rejected and old landing callback cannot steal route`() {
+        val gate = BorrowerLandingDestinationGate(expectedOwner = borrowerKeyA)
+        val auth = borrowerState(borrowerKeyA)
+        val initialIdle = gate.currentIdle()
+
+        val firstSupportOpen = gate.tryOpen(
+            expectedIdle = initialIdle,
+            capturedOwner = borrowerKeyA,
+            destination = LandingDestination.SUPPORT,
+            authenticatedState = auth,
+            liveSessionState = auth,
+            hasLiveSessionOwner = true,
+            isLoanFormOpen = false,
+            isStatusOpen = false,
+        )!!
+        assertEquals(LandingDestination.SUPPORT, firstSupportOpen.destination)
+        assertTrue(gate.close(firstSupportOpen))
+        assertFalse(gate.close(firstSupportOpen))
+
+        val idleAfterFirstSupport = gate.currentIdle()
+        // Old landing callback captured before first open cannot steal the route.
+        listOf(
+            LandingDestination.SUPPORT,
+            LandingDestination.REVIEW,
+            LandingDestination.VALUATION,
+        ).forEach { dest ->
+            assertNull(
+                gate.tryOpen(
+                    expectedIdle = initialIdle,
+                    capturedOwner = borrowerKeyA,
+                    destination = dest,
+                    authenticatedState = auth,
+                    liveSessionState = auth,
+                    hasLiveSessionOwner = true,
+                    isLoanFormOpen = false,
+                    isStatusOpen = false,
+                ),
+            )
+        }
+        assertSame(idleAfterFirstSupport, gate.state.value)
+
+        // Reopen SUPPORT with fresh idle; stale Back from first SUPPORT open is rejected.
+        val reopenedSupport = gate.tryOpen(
+            expectedIdle = idleAfterFirstSupport,
+            capturedOwner = borrowerKeyA,
+            destination = LandingDestination.SUPPORT,
+            authenticatedState = auth,
+            liveSessionState = auth,
+            hasLiveSessionOwner = true,
+            isLoanFormOpen = false,
+            isStatusOpen = false,
+        )!!
+        assertFalse(gate.close(firstSupportOpen))
+        assertFalse(gate.close(reopenedSupport.copy()))
+        assertFalse(gate.close(reopenedSupport.copy(owner = borrowerKeyB)))
+        assertFalse(gate.close(reopenedSupport.copy(openingToken = firstSupportOpen.openingToken)))
+        assertSame(reopenedSupport, gate.state.value)
+
+        // Old landing callbacks cannot steal route while reopened SUPPORT is active.
+        assertNull(
+            gate.tryOpen(
+                expectedIdle = initialIdle,
+                capturedOwner = borrowerKeyA,
+                destination = LandingDestination.REVIEW,
+                authenticatedState = auth,
+                liveSessionState = auth,
+                hasLiveSessionOwner = true,
+                isLoanFormOpen = false,
+                isStatusOpen = false,
+            ),
+        )
+        assertNull(
+            gate.tryOpen(
+                expectedIdle = idleAfterFirstSupport,
+                capturedOwner = borrowerKeyA,
+                destination = LandingDestination.VALUATION,
+                authenticatedState = auth,
+                liveSessionState = auth,
+                hasLiveSessionOwner = true,
+                isLoanFormOpen = false,
+                isStatusOpen = false,
+            ),
+        )
+        assertSame(reopenedSupport, gate.state.value)
+        assertTrue(gate.close(reopenedSupport))
+
+        // Open REVIEW; stale SUPPORT Back callbacks and old landing callbacks are rejected.
+        val idleAfterReopen = gate.currentIdle()
+        val reviewOpen = gate.tryOpen(
+            expectedIdle = idleAfterReopen,
+            capturedOwner = borrowerKeyA,
+            destination = LandingDestination.REVIEW,
+            authenticatedState = auth,
+            liveSessionState = auth,
+            hasLiveSessionOwner = true,
+            isLoanFormOpen = false,
+            isStatusOpen = false,
+        )!!
+        assertFalse(gate.close(firstSupportOpen))
+        assertFalse(gate.close(reopenedSupport))
+        assertNull(
+            gate.tryOpen(
+                expectedIdle = idleAfterFirstSupport,
+                capturedOwner = borrowerKeyA,
+                destination = LandingDestination.SUPPORT,
+                authenticatedState = auth,
+                liveSessionState = auth,
+                hasLiveSessionOwner = true,
+                isLoanFormOpen = false,
+                isStatusOpen = false,
+            ),
+        )
+        assertSame(reviewOpen, gate.state.value)
+        assertTrue(gate.close(reviewOpen))
+
+        // Open VALUATION; stale SUPPORT Back and old landing callback remain rejected.
+        val idleAfterReview = gate.currentIdle()
+        val valuationOpen = gate.tryOpen(
+            expectedIdle = idleAfterReview,
+            capturedOwner = borrowerKeyA,
+            destination = LandingDestination.VALUATION,
+            authenticatedState = auth,
+            liveSessionState = auth,
+            hasLiveSessionOwner = true,
+            isLoanFormOpen = false,
+            isStatusOpen = false,
+        )!!
+        assertFalse(gate.close(reopenedSupport))
+        assertNull(
+            gate.tryOpen(
+                expectedIdle = idleAfterReopen,
+                capturedOwner = borrowerKeyA,
+                destination = LandingDestination.SUPPORT,
+                authenticatedState = auth,
+                liveSessionState = auth,
+                hasLiveSessionOwner = true,
+                isLoanFormOpen = false,
+                isStatusOpen = false,
+            ),
+        )
+        assertSame(valuationOpen, gate.state.value)
+        assertTrue(gate.close(valuationOpen))
+    }
 }
