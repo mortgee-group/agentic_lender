@@ -37,6 +37,7 @@ import com.mortgee.al_mobile.ui.loan.LoanApplicationViewModel
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
 import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
 import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
+import com.mortgee.al_mobile.ui.support.SupportViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -102,6 +103,9 @@ class TokenizationNoteStatusRouteTest {
                     ApiClient(retrofit), DefaultPrivateTokenSeam(sessionOwner, auth, "https://fixture.invalid/"),
                     sessionOwner,
                 ) as T
+                SupportViewModel::class.java -> SupportViewModel(sessions) { _, _ ->
+                    error("No support submission expected")
+                } as T
                 TokenizationNoteRouteViewModel::class.java -> TokenizationNoteRouteViewModel(
                     sessions, { scope, guard ->
                         assertTrue(guard(scope))
@@ -121,6 +125,7 @@ class TokenizationNoteStatusRouteTest {
         provider[ConversationStartViewModel::class.java]
         provider[BorrowerConversationSelectionViewModel::class.java]
         provider[ReviewRouteViewModel::class.java]
+        provider[SupportViewModel::class.java]
         note = provider[TokenizationNoteRouteViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner {
             override val viewModelStore = store
