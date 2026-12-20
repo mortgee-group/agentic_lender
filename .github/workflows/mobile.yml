@@ -275,6 +275,8 @@ jobs:
       - name: Lint, test and build staging APK once
         if: env.STAGING_BUILD == 'true'
         env:
+          # Optional public test key. Gradle disables checkout when absent or invalid.
+          ORG_GRADLE_PROJECT_appraisalSandboxPublishableKey: ${{ vars.APPRAISAL_SANDBOX_PUBLISHABLE_KEY }}
           CI_ANDROID_KEYSTORE: ${{ runner.temp }}/al-development.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
