@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
+import com.mortgee.al_mobile.ui.payment.eligibleAppraisalRow
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,6 +42,7 @@ fun ApplicationStatusScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenContacts: ((String) -> Unit)? = null,
+    onOpenAppraisalPayment: ((String) -> Unit)? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val percent = remember(locale) {
@@ -114,6 +116,20 @@ fun ApplicationStatusScreen(
                                             .semantics { contentDescription = contactsDescription },
                                     ) {
                                         Text(stringResource(R.string.application_status_contacts))
+                                    }
+                                }
+                                if (onOpenAppraisalPayment != null &&
+                                    eligibleAppraisalRow(state.owner, state.rows, row.applicationId)
+                                ) {
+                                    val paymentDescription = stringResource(
+                                        R.string.appraisal_status_action_for, row.applicationId,
+                                    )
+                                    OutlinedButton(
+                                        onClick = { onOpenAppraisalPayment(row.applicationId) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                            .semantics { contentDescription = paymentDescription },
+                                    ) {
+                                        Text(stringResource(R.string.appraisal_status_action))
                                     }
                                 }
                                 Text(

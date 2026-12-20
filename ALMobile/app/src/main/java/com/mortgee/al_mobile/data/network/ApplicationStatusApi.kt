@@ -13,6 +13,7 @@ data class ApplicationStatusDto(
     val underwriterDecision: String? = null,
     @Json(name = "estimatedLTV") val estimatedLtv: Double? = null,
     @Json(name = "DTI") val dti: Double? = null,
+    val borrowerId: String? = null,
 )
 
 interface ApplicationStatusApi {

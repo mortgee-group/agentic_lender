@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Appraisal checkout uses typed test card entry, not SDK tap-to-add/NFC. -->
+    <uses-permission android:name="android.permission.NFC" tools:node="remove" />
 
     <application
         android:name=".ALMobileApplication"
