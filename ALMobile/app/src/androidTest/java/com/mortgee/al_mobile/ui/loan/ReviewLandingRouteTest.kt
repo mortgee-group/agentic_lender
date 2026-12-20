@@ -106,6 +106,7 @@ class ReviewLandingRouteTest {
         provider[BorrowerConversationThreadLifecycleViewModel::class.java]
         provider[ConversationStartViewModel::class.java]
         provider[BorrowerConversationSelectionViewModel::class.java]
+        provider[TokenizationNoteRouteViewModel::class.java]
         val review = provider[ReviewRouteViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner { override val viewModelStore = store }
 

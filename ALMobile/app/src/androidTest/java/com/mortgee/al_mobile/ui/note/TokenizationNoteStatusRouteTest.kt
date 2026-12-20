@@ -120,6 +120,7 @@ class TokenizationNoteStatusRouteTest {
         provider[BorrowerContactsLifecycleViewModel::class.java]
         provider[ConversationStartViewModel::class.java]
         provider[BorrowerConversationSelectionViewModel::class.java]
+        provider[ReviewRouteViewModel::class.java]
         note = provider[TokenizationNoteRouteViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner {
             override val viewModelStore = store
