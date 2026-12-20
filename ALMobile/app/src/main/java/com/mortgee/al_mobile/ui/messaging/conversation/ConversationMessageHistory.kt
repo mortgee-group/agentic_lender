@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -58,7 +61,10 @@ fun ConversationMessageHistory(
     state: ConversationMessageHistoryState,
     labels: ConversationMessageHistoryLabels,
     modifier: Modifier = Modifier,
+    newestFirst: Boolean = false,
 ) {
+    // The thread keys this scope by session and conversation. Retain the anchor through Loading.
+    val threadList = if (newestFirst) rememberLazyListState() else null
     when (state) {
         ConversationMessageHistoryState.Loading -> {
             HistoryStatusContainer(modifier = modifier) {
@@ -100,10 +106,24 @@ fun ConversationMessageHistory(
                     modifier = modifier,
                 )
             } else {
+                val listState = threadList ?: rememberLazyListState()
+                if (newestFirst) {
+                    val newestKey = state.messages.first().stableKey
+                    // Sample before the keyed list remeasures. Older readers keep their anchor.
+                    val follow = remember(newestKey) { listState.firstVisibleItemIndex <= 1 }
+                    LaunchedEffect(newestKey) {
+                        if (follow) listState.scrollToItem(0)
+                    }
+                }
                 LazyColumn(
+                    state = listState,
+                    reverseLayout = newestFirst,
                     modifier = modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(
+                        12.dp,
+                        if (newestFirst) Alignment.Bottom else Alignment.Top,
+                    ),
                 ) {
                     items(
                         items = state.messages,

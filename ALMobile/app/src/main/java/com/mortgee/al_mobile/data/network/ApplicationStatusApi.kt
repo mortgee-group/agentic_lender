@@ -6,6 +6,12 @@ import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Header
 
+enum class ApprovalLikelihood {
+    HIGH,
+    MEDIUM,
+    LOW,
+}
+
 @JsonClass(generateAdapter = false)
 data class ApplicationStatusDto(
     val applicationId: String,
@@ -13,8 +19,17 @@ data class ApplicationStatusDto(
     val underwriterDecision: String? = null,
     @Json(name = "estimatedLTV") val estimatedLtv: Double? = null,
     @Json(name = "DTI") val dti: Double? = null,
+    @Json(name = "approvalLikelihood") private val rawApprovalLikelihood: Any? = null,
     val borrowerId: String? = null,
-)
+) {
+    val approvalLikelihood: ApprovalLikelihood?
+        get() = when (rawApprovalLikelihood as? String) {
+            "High" -> ApprovalLikelihood.HIGH
+            "Medium" -> ApprovalLikelihood.MEDIUM
+            "Low" -> ApprovalLikelihood.LOW
+            else -> null
+        }
+}
 
 interface ApplicationStatusApi {
     @GET("applications")

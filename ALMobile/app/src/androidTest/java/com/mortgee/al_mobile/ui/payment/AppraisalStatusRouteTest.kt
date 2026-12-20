@@ -17,6 +17,8 @@ import com.mortgee.al_mobile.data.auth.AuthAdapter
 import com.mortgee.al_mobile.data.auth.AuthResult
 import com.mortgee.al_mobile.data.model.BackendRole
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
+import com.mortgee.al_mobile.data.network.ApiClient
+import com.mortgee.al_mobile.data.network.DefaultPrivateTokenSeam
 import com.mortgee.al_mobile.data.network.AppraisalPaymentOperation
 import com.mortgee.al_mobile.data.network.AppraisalPaymentSnapshot
 import com.mortgee.al_mobile.data.repository.AppraisalRepositoryOutcome
@@ -32,6 +34,12 @@ import com.mortgee.al_mobile.ui.loan.LoanApplicationViewModel
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
 import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
+import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
+import com.mortgee.al_mobile.ui.support.SupportViewModel
+import com.mortgee.al_mobile.di.NetworkModule
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -64,6 +72,9 @@ class AppraisalStatusRouteTest {
         val sessions = sessionOwner.sessionState
         val calls = mutableListOf<AppraisalPaymentOperation>()
         val store = ViewModelStore()
+        val fixtureClient = OkHttpClient.Builder().addInterceptor { error("No HTTP traffic expected") }.build()
+        val retrofit = Retrofit.Builder().baseUrl("https://fixture.invalid/").client(fixtureClient)
+            .addConverterFactory(MoshiConverterFactory.create(NetworkModule.provideMoshi())).build()
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = when (modelClass) {
@@ -81,6 +92,13 @@ class AppraisalStatusRouteTest {
                 ConversationStartViewModel::class.java -> ConversationStartViewModel { _, _, _ -> error("Unused") } as T
                 BorrowerConversationSelectionViewModel::class.java -> BorrowerConversationSelectionViewModel(
                     sessions, { _, _ -> error("Unused") }) as T
+                ReviewRouteViewModel::class.java -> ReviewRouteViewModel(
+                    ApiClient(retrofit), DefaultPrivateTokenSeam(sessionOwner, auth, "https://fixture.invalid/"),
+                    sessionOwner,
+                ) as T
+                SupportViewModel::class.java -> SupportViewModel(sessions) { _, _ ->
+                    error("No support submission expected")
+                } as T
                 AppraisalPaymentRouteViewModel::class.java -> AppraisalPaymentRouteViewModel(
                     sessions, { scope, op, guard ->
                         assertTrue(guard(scope))
@@ -101,6 +119,8 @@ class AppraisalStatusRouteTest {
         provider[ConversationStartViewModel::class.java]
         provider[BorrowerConversationSelectionViewModel::class.java]
         val payment = provider[AppraisalPaymentRouteViewModel::class.java]
+        provider[ReviewRouteViewModel::class.java]
+        provider[SupportViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner {
             override val viewModelStore = store
         }

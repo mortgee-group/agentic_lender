@@ -1,0 +1,19 @@
+<resources>
+    <string name="support_title">Support</string>
+    <string name="support_back">Back</string>
+    <string name="support_privacy">Describe what happened. Leave out passwords, sign-in codes, account details and sensitive documents.</string>
+    <string name="support_subject">Subject (required)</string>
+    <string name="support_message">Message (required)</string>
+    <string name="support_count">Character count — %1$d of %2$d</string>
+    <string name="support_count_hint">Leading and trailing spaces do not count.</string>
+    <string name="support_subject_error">Enter a subject with 1 to 120 characters.</string>
+    <string name="support_message_error">Enter a message with 1 to 2,000 characters.</string>
+    <string name="support_submit">Submit request</string>
+    <string name="support_sending">Submitting request…</string>
+    <string name="support_submitted">Request submitted</string>
+    <string name="support_unknown">Submission not confirmed. Your request may already be recorded. Do not send it again.</string>
+    <string name="support_invalid">Request not accepted. Check the subject and message before submitting again.</string>
+    <string name="support_denied">You don’t have permission to submit this request.</string>
+    <string name="support_not_sent">Request not sent. You can try again.</string>
+    <string name="support_unavailable">Support is unavailable for this session.</string>
+</resources>

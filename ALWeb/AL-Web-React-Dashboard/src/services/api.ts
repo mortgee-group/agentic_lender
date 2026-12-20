@@ -1,7 +1,7 @@
 import {parseAppraisalPayment,type AppraisalPayment,type AppraisalPaymentStatus} from "../utils/appraisalPayment";
 import { getFirebaseAuth } from "../firebase/firebase";
 import type { PortalRole } from "../types/roles";
-import {borrowerProfilePayload} from "../utils/authProfile";
+import {registrationProfilePayload} from "../utils/authProfile";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ||
  "https://agentic-lender-525895646792.europe-west2.run.app").replace(/\/+$/, "");
@@ -51,11 +51,11 @@ export const verifyCoreAuthentication = () => coreRequest<{uid:string}>("/auth/m
 export const getCoreProfile = () => coreRequest<CoreProfile>("/users/me");
 export const getCoreRoleAccess = (role: PortalRole) =>
  coreRequest<{uid:string;role:PortalRole;message:string}>(`/${role}/dashboard`);
-/** Public registration can create borrower profiles only. */
-export const createCoreProfile = (firstName: string, lastName: string, phoneNumber = "") =>
+/** AL-Core validates staff invitations and owns profile creation. */
+export const createCoreProfile = (firstName: string, lastName: string, phoneNumber: string, role: PortalRole, invitationCode = "") =>
  coreRequest<CoreProfile>("/users/me", {
   method: "POST",
-  body: JSON.stringify(borrowerProfilePayload(firstName,lastName,phoneNumber)),
+  body: JSON.stringify(registrationProfilePayload(firstName,lastName,phoneNumber,role,invitationCode)),
  });
 
 /** Current AL-Core GET /applications response; fields may be null until AI analysis. */

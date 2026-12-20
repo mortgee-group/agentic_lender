@@ -56,6 +56,6 @@ export default function BackendStatus({user}:{user:AuthUser}) {
    <div><strong>Backend permission</strong><span data-state={roleStep.state}>{roleStep.text}</span></div>
   </div>
   <p className="core-note">Session role: <strong>{user.role}</strong>. {profile?<>Verified AL-Core role: <strong>{profile.role}</strong>.</>:<>AL-Core permissions require a valid backend profile.</>}</p>
-  {profileStep.state==="missing"&&identity.state==="ok"&&<p role="alert" className="core-note">No backend profile was found. Sign out and contact a project administrator for staff provisioning. Borrowers can complete signup from the sign-in screen.</p>}
+  {profileStep.state==="missing"&&identity.state==="ok"&&<p role="alert" className="core-note">No backend profile was found. Sign out and use Complete signup from the sign-in screen. Staff require a valid invitation from the administrator.</p>}
  </section>;
 }

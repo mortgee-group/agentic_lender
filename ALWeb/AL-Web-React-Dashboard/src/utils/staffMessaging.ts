@@ -21,7 +21,7 @@ export function parseContacts(v:unknown,appId:string,staff:StaffIdentity):Contac
 export function parseConversation(v:unknown,staff:StaffIdentity,expected?:{id?:string;appId?:string;borrowerId?:string}):Conversation{
  if(!obj(v)||!str(v.conversationId)||!str(v.applicationId)||v.conversationType!==conversationType(staff.role)||!Array.isArray(v.participantIds)||v.participantIds.length!==2||!v.participantIds.every(str)||new Set(v.participantIds).size!==2||!v.participantIds.includes(staff.uid)||!date(v.createdAt)||!date(v.updatedAt)||
  (expected?.id!=null&&v.conversationId!==expected.id)||(expected?.appId!=null&&v.applicationId!==expected.appId)||(expected?.borrowerId!=null&&!v.participantIds.includes(expected.borrowerId))||
- (v.lastMessage!=null&&typeof v.lastMessage!=="string")||(v.lastMessageSenderId!=null&&!v.participantIds.includes(v.lastMessageSenderId))||(v.lastMessageAt!=null&&!date(v.lastMessageAt)))throw new Error("Conversation identity or participants could not be verified.");
+ (v.lastMessage!=null&&typeof v.lastMessage!=="string")||(v.lastMessageSenderId!=null&&(!str(v.lastMessageSenderId)||!v.participantIds.includes(v.lastMessageSenderId)))||(v.lastMessageAt!=null&&!date(v.lastMessageAt)))throw new Error("Conversation identity or participants could not be verified.");
  return v as Conversation;
 }
 export function parseInbox(v:unknown,staff:StaffIdentity):Conversation[]{
