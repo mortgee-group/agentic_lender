@@ -9,6 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from app.api_docs import documented_errors, request_examples
 from app.permissions import require_role
 
 from app.models import (
@@ -55,6 +56,12 @@ MessagingUser = Annotated[
 @router.get(
     "/applications/{application_id}/contacts",
     response_model=ApplicationContactsResponse,
+    summary='List eligible application contacts',
+    description=(
+        '**Access:** borrower or eligible staff. Borrowers see their assigned broker and, after a '
+        'human decision, the deciding underwriter. Eligible staff see the borrower.'
+    ),
+    responses=documented_errors(401, 403, 404, 409),
 )
 def retrieve_application_contacts(
     application_id: str,
@@ -71,6 +78,22 @@ def retrieve_application_contacts(
 @router.post(
     "/applications/{application_id}/conversations",
     response_model=ConversationResponse,
+    summary='Open or resume conversation',
+    description=(
+        '**Access:** eligible borrower or staff participant. Select BROKER or UNDERWRITER; server '
+        'derives both participant identities. Repeated creation returns the existing '
+        'conversation.'
+    ),
+    responses=documented_errors(401, 403, 404, 409),
+    openapi_extra=request_examples(
+        {
+            'broker': {'summary': 'Assigned broker', 'value': {'conversationType': 'BROKER'}},
+            'underwriter': {
+                'summary': 'Deciding underwriter',
+                'value': {'conversationType': 'UNDERWRITER'},
+            },
+        },
+    ),
 )
 def start_conversation(
     application_id: str,
@@ -89,6 +112,12 @@ def start_conversation(
 @router.get(
     "/conversations",
     response_model=ConversationListResponse,
+    summary='List my conversations',
+    description=(
+        '**Access:** authenticated registered user. Returns accessible conversations and last- '
+        'message previews.'
+    ),
+    responses=documented_errors(401, 403),
 )
 def retrieve_conversations(
     profile: MessagingUser,
@@ -101,6 +130,12 @@ def retrieve_conversations(
 @router.get(
     "/conversations/{conversation_id}",
     response_model=ConversationResponse,
+    summary='Read conversation',
+    description=(
+        '**Access:** eligible conversation participant only. Returns participants, application '
+        'reference and message preview.'
+    ),
+    responses=documented_errors(401, 403, 404, 409),
 )
 def retrieve_conversation(
     conversation_id: str,
@@ -118,6 +153,21 @@ def retrieve_conversation(
     "/conversations/{conversation_id}/messages",
     response_model=MessageResponse,
     status_code=201,
+    summary='Send message',
+    description=(
+        '**Access:** eligible conversation participant only. Send up to 2,000 characters. Sender '
+        'UID and timestamp are assigned server-side; repeated submissions may create duplicate '
+        'messages.'
+    ),
+    responses=documented_errors(401, 403, 404, 409),
+    openapi_extra=request_examples(
+        {
+            'message': {
+                'summary': 'Synthetic message',
+                'value': {'message': 'Could you provide an update on my application?'},
+            },
+        },
+    ),
 )
 def submit_message(
     conversation_id: str,
@@ -136,6 +186,19 @@ def submit_message(
 @router.get(
     "/conversations/{conversation_id}/messages",
     response_model=MessageListResponse,
+    summary='Read message history',
+    description=(
+        '**Access:** eligible conversation participant only. Returns newest messages first. Pass '
+        'nextCursor as cursor to retrieve older messages; limit is 1–100.'
+    ),
+    responses=documented_errors(
+        400,
+        401,
+        403,
+        404,
+        409,
+        descriptions={400: 'Invalid message pagination cursor.'},
+    ),
 )
 def retrieve_messages(
     conversation_id: str,
