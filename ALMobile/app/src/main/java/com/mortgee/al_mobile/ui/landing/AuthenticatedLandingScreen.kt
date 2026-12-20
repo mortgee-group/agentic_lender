@@ -59,6 +59,7 @@ fun AuthenticatedLandingScreen(
     onViewApplicationStatuses: (() -> Unit)? = null,
     onRateService: (() -> Unit)? = null,
     onOpenSupport: (() -> Unit)? = null,
+    onCheckPropertyValue: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -136,8 +137,13 @@ fun AuthenticatedLandingScreen(
                             }
                         }
                         if (borrower && onRateService != null) {
-                            Button(onClick = onRateService, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = onRateService, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text(stringResource(R.string.review_title))
+                            }
+                        }
+                        if (borrower && onCheckPropertyValue != null) {
+                            Button(onClick = onCheckPropertyValue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.property_valuation_entry))
                             }
                         }
                         if (borrower && onOpenSupport != null) {

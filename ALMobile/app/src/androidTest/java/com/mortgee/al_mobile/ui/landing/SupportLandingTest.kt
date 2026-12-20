@@ -1,6 +1,9 @@
 package com.mortgee.al_mobile.ui.landing
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,8 +26,13 @@ import com.mortgee.al_mobile.data.repository.SupportSubmitResult
 import com.mortgee.al_mobile.data.session.SessionKey
 import com.mortgee.al_mobile.data.session.SessionState
 import com.mortgee.al_mobile.ui.loan.BorrowerLandingContent
+import com.mortgee.al_mobile.ui.loan.BorrowerLandingDestinationGate
+import com.mortgee.al_mobile.ui.loan.LandingDestination
+import com.mortgee.al_mobile.ui.loan.LandingDestinationState
 import com.mortgee.al_mobile.ui.loan.activeBorrowerKey
 import com.mortgee.al_mobile.ui.support.SupportViewModel
+import com.mortgee.al_mobile.ui.support.SupportRoute
+import com.mortgee.al_mobile.ui.support.SupportBack
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +52,7 @@ class SupportLandingTest {
     private var mounted by mutableStateOf(true)
     private var calls = 0
     private var reviewCalls = 0
+    private var valuationCalls = 0
     private val reply = CompletableDeferred<SupportSubmitResult>()
 
     private fun show() {
@@ -55,19 +64,59 @@ class SupportLandingTest {
                     reply.await()
                 }
             }
-            val live = sessions.collectAsStateWithLifecycle().value.activeBorrowerKey()
+            val liveState = sessions.collectAsStateWithLifecycle().value
+            val live = liveState.activeBorrowerKey()
+            val current = profile
+            val expected = current?.key ?: key
+            val eligible = current != null && current.activeBorrowerKey() == expected && live == expected
+            // Model the gate in the fixture's parent: like the production host, it
+            // survives child unmount/remount without storing a parallel support flag.
+            val gate = remember(expected, eligible) { BorrowerLandingDestinationGate(expected) }
+            DisposableEffect(gate) { onDispose { gate.discard() } }
+            val snapshot by gate.state.collectAsStateWithLifecycle()
+            val idle = snapshot as? LandingDestinationState.Idle
+            val active = current?.let {
+                gate.activeIfEligible(it, liveState, true, false, false, snapshot)
+            }
+            val supportDraft = support.state.collectAsStateWithLifecycle().value
+            LaunchedEffect(gate, current, liveState) {
+                if (current != null) gate.reconcile(current, liveState, true, false, false)
+            }
+
             ALMobileTheme(dynamicColor = false) {
-                val current = profile
                 if (mounted && current != null) {
-                    BorrowerLandingContent(
-                        authenticatedState = current,
-                        liveBorrowerKey = live,
-                        support = support,
-                        onSignOut = null,
-                        onStartLoanApplication = { error("Unexpected loan") },
-                        onViewApplicationStatuses = { error("Unexpected status") },
-                        onRateService = { reviewCalls++ },
-                    )
+                    if (active?.destination == LandingDestination.SUPPORT) {
+                        SupportRoute(
+                            expectedOwner = active.owner,
+                            viewModel = support,
+                            onBack = {
+                                val latest = support.state.value
+                                if (!support.owns(active.owner, latest) ||
+                                    support.back(active.owner, latest) == SupportBack.Leave
+                                ) gate.close(active)
+                            },
+                        )
+                    } else {
+                        BorrowerLandingContent(
+                            authenticatedState = current,
+                            liveBorrowerKey = live,
+                            onSignOut = null,
+                            onStartLoanApplication = { error("Unexpected loan") },
+                            onViewApplicationStatuses = { error("Unexpected status") },
+                            onRateService = { reviewCalls++ },
+                            onCheckPropertyValue = { valuationCalls++ },
+                            onOpenSupport = if (eligible && idle != null && support.owns(expected, supportDraft)) {
+                                {
+                                    if (support.owns(expected, support.state.value)) {
+                                        gate.tryOpen(
+                                            idle, expected, LandingDestination.SUPPORT,
+                                            current, sessions.value, true, false, false,
+                                        )
+                                    }
+                                }
+                            } else null,
+                        )
+                    }
                 } else if (mounted) {
                     AuthenticatedLandingScreen(onOpenSupport = { error("Unexpected support") })
                 }
@@ -101,14 +150,21 @@ class SupportLandingTest {
     fun reviewCallbackSurvivesSupportLandingWrapper() {
         show()
         text(R.string.review_title).performScrollTo().assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(1, reviewCalls) }
+        text(R.string.property_valuation_entry).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(1, reviewCalls)
+            assertEquals(1, valuationCalls)
+        }
 
         open()
         text(R.string.review_title).assertDoesNotExist()
+        text(R.string.property_valuation_entry).assertDoesNotExist()
         back()
         text(R.string.review_title).performScrollTo().assertIsEnabled().performClick()
+        text(R.string.property_valuation_entry).performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle {
             assertEquals(2, reviewCalls)
+            assertEquals(2, valuationCalls)
             assertEquals(0, calls)
         }
     }
@@ -120,6 +176,7 @@ class SupportLandingTest {
             compose.runOnIdle { profile = borrower.copy(role = role) }
             text(R.string.support_title).assertDoesNotExist()
             text(R.string.review_title).assertDoesNotExist()
+            text(R.string.property_valuation_entry).assertDoesNotExist()
         }
         compose.runOnIdle { profile = null }
         text(R.string.support_title).assertDoesNotExist()
@@ -133,6 +190,7 @@ class SupportLandingTest {
             }
             text(R.string.support_title).assertDoesNotExist()
             text(R.string.review_title).assertDoesNotExist()
+            text(R.string.property_valuation_entry).assertDoesNotExist()
         }
     }
 
