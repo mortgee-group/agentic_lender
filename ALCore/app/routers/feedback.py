@@ -23,6 +23,7 @@ from app.models import (
     UserProfile,
     UserRole,
 )
+from app.api_docs import documented_errors, request_examples
 from app.permissions import require_role
 
 
@@ -34,6 +35,23 @@ logger = logging.getLogger(__name__)
     "/support-requests",
     status_code=status.HTTP_201_CREATED,
     response_model=SupportRequestResponse,
+    summary='Submit support request',
+    description=(
+        '**Access:** borrower only. Subject and message are persisted with the authenticated '
+        'borrower identity. Do not send sensitive documents or credentials.'
+    ),
+    responses=documented_errors(401, 403, 503),
+    openapi_extra=request_examples(
+        {
+            'support': {
+                'summary': 'Synthetic support request',
+                'value': {
+                    'subject': 'Application query',
+                    'message': 'I need help reading my application status.',
+                },
+            },
+        },
+    ),
 )
 def submit_support_request(
     data: SupportRequestCreate,
@@ -56,6 +74,20 @@ def submit_support_request(
     "/reviews",
     status_code=status.HTTP_201_CREATED,
     response_model=ReviewResponse,
+    summary='Submit rating and review',
+    description=(
+        '**Access:** borrower only. Persists an integer rating from 1 to 5 and an optional '
+        'comment.'
+    ),
+    responses=documented_errors(401, 403, 503),
+    openapi_extra=request_examples(
+        {
+            'review': {
+                'summary': 'Synthetic review',
+                'value': {'rating': 5, 'comment': 'Easy to use.'},
+            },
+        },
+    ),
 )
 def submit_review(
     data: ReviewCreate,
@@ -73,7 +105,16 @@ def submit_review(
         ) from None
 
 
-@router.get("/support-requests", response_model=list[SupportRequestDetail])
+@router.get(
+    "/support-requests",
+    response_model=list[SupportRequestDetail],
+    summary='List my support requests',
+    description=(
+        '**Access:** borrower only. Returns a bounded list of own requests, not a public inbox. '
+        'Limit is 1–100.'
+    ),
+    responses=documented_errors(401, 403, 503),
+)
 def get_my_support_requests(
     limit: int = Query(default=50, ge=1, le=100),
     profile: UserProfile = Depends(require_role(UserRole.BORROWER)),
@@ -87,7 +128,16 @@ def get_my_support_requests(
         raise HTTPException(503, "Support service is currently unavailable") from None
 
 
-@router.get("/support-requests/{request_id}", response_model=SupportRequestDetail)
+@router.get(
+    "/support-requests/{request_id}",
+    response_model=SupportRequestDetail,
+    summary='Read my support request',
+    description=(
+        '**Access:** borrower only. Returns a single owned request; missing or foreign records '
+        'both return 404.'
+    ),
+    responses=documented_errors(401, 403, 404, 503),
+)
 def get_my_support_request(
     request_id: str = Path(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$"),
     profile: UserProfile = Depends(require_role(UserRole.BORROWER)),
@@ -101,7 +151,16 @@ def get_my_support_request(
         raise HTTPException(503, "Support service is currently unavailable") from None
 
 
-@router.get("/reviews", response_model=list[ReviewDetail])
+@router.get(
+    "/reviews",
+    response_model=list[ReviewDetail],
+    summary='List my reviews',
+    description=(
+        '**Access:** borrower only. Returns a bounded list of own submitted reviews. Limit is '
+        '1–100.'
+    ),
+    responses=documented_errors(401, 403, 503),
+)
 def get_my_reviews(
     limit: int = Query(default=50, ge=1, le=100),
     profile: UserProfile = Depends(require_role(UserRole.BORROWER)),
@@ -115,7 +174,16 @@ def get_my_reviews(
         raise HTTPException(503, "Review service is currently unavailable") from None
 
 
-@router.get("/reviews/{review_id}", response_model=ReviewDetail)
+@router.get(
+    "/reviews/{review_id}",
+    response_model=ReviewDetail,
+    summary='Read my review',
+    description=(
+        '**Access:** borrower only. Retrieves one owned review; missing or foreign records both '
+        'return 404.'
+    ),
+    responses=documented_errors(401, 403, 404, 503),
+)
 def get_my_review(
     review_id: str = Path(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$"),
     profile: UserProfile = Depends(require_role(UserRole.BORROWER)),
