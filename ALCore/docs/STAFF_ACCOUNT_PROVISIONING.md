@@ -1,13 +1,37 @@
-# Manual staff account provisioning (assignment development environment)
+# Staff Account Provisioning
 
-Public POST /users/me requires a verified Firebase ID token, accepts only the borrower role, and uses the token UID/email to create a new profile. Broker and underwriter requests are rejected with HTTP 403 before any write. Existing staff profiles stay unchanged. Firestore create semantics prevent self-registration from replacing an existing profile.
+## Standard Registration
 
-## Authorised project administrator only
+Staff accounts can be registered through AL-Web using Firebase Authentication and the AL-Core profile registration endpoint.
 
-1. Open the **correct shared development Firebase project**. Confirm Email/Password authentication is enabled.
-2. In Authentication > Users, find the staff member's existing account or create a fictional development account. Use a unique email and securely communicate access; never commit or share credentials in Git, Jira or chat.
-3. Copy its Firebase UID and verify its email. In Firestore > Data, open the users collection. If a valid staff profile already exists, preserve it. For a new staff profile create a document whose ID is the exact UID (not an automatically generated ID).
-4. Set these fields using the real UID/email from that development account, fictional names, and the intended staff role. Example only:
+`POST /users/me` requires a verified Firebase ID token and derives the user's UID and email from that token.
+
+| Role | Demonstration invitation code |
+|---|---|
+| Borrower | Not required |
+| Broker | `broker_code` |
+| Underwriter | `underwriter_code` |
+
+Staff registration requires a valid invitation matching the requestedrole.
+Incorrect or missing invitations return HTTP 403 before any profile is created.
+
+Existing profiles cannot be overwritten through registration.
+
+See [Staff invitations](STAFF_INVITATIONS.md) for the API contract.
+
+## Alternative Manual Provisioning
+
+Authorised project administrators can still provision staff accounts
+manually when required.
+
+1. Open the correct shared development Firebase project.
+2. Create or locate the account in Firebase Authentication.
+3. Copy its Firebase UID and verified account email.
+4. Create a document in the Firestore `users` collection using the
+   Firebase UID as the document ID.
+5. Populate the profile with the appropriate staff role.
+
+Example profile:
 
 ```json
 {
@@ -23,14 +47,34 @@ Public POST /users/me requires a verified Firebase ID token, accepts only the bo
 }
 ```
 
-Use the actual current UTC creation/update values as ISO strings (AL-Core writes JSON serialised datetimes); use the string role **broker** or **underwriter**, not a Firebase custom claim. Only grant the least required role. Do not change a real borrower profile to staff merely for testing.
-5. Sign in via AL-Web using the staff account. Verify GET /users/me returns the exact UID and role; verify the correct dashboard and API connection status. Verify unrelated role endpoints are rejected.
-6. Review existing development staff profiles and remove unauthorised or abandoned accounts/roles through an approved administrator process. Confirm a fresh borrower cannot create staff profiles and authentication-only accounts cannot access staff workspaces.
+Use the actual account UID, email and current UTC timestamps.
+Preserve existing valid profiles and grant only the required role.
 
-## Security assumptions and tests
+## Security Requirements
 
-The deployment must enforce Firestore security rules/IAM that prevent untrusted clients from creating or changing user documents/roles directly; AL-Core writes using its authorised service identity. Rules live in the Firebase environment and are not changed by this PR. Review existing profiles created during earlier development and restrict the Firebase Console/project IAM to trusted administrators. Existing staff roles are not automatically revoked. This prototype is not suitable for real customer data.
+- Firebase Authentication is mandatory for protected endpoints.
+- AL-Core validates registration roles and applies role-based access.
+- Firestore rules and project IAM must prevent unauthorised direct creation or modification of user profiles and roles.
+- Existing staff profiles should be reviewed periodically.
+- Fixed invitation codes are intended exclusively for the demonstration using synthetic data.
+- Production registration would require secure administrator-issued, expiring and single-use invitations.
 
-- Backend tests: `python -m pytest tests/test_users.py tests/test_role_endpoints.py -v`; check privileged registration returns 403 without any write, borrower creation returns 201, repeated creation returns 409 and existing staff can sign in.
-- Web tests: `node --experimental-strip-types --test tests/authProfile.test.mjs`, `npm ci && npm run build`; verify no demo role is accepted on missing profile, borrower recovery only after explicit user action, all three legitimate roles and refresh/logout.
-- Android already sends role borrower on profile creation; verify registration and existing sessions against the updated backend. Deploy AL-Core and AL-Web together for live validation.
+## Verification
+
+Run the backend registration and permission tests:
+
+```powershell
+python -m pytest tests/test_users.py tests/test_role_endpoints.py tests/test_staff_invitations.py -v
+```
+
+Verify:
+
+- Successful borrower registration without an invitation.
+- Successful broker and underwriter registration with matching codes.
+- Rejection of missing, incorrect or mismatched invitations.
+- Prevention of existing profile replacement.
+- Correct dashboard and application access permissions.
+- Existing staff accounts remain functional.
+- AL-Mobile borrower registration remains unchanged.
+
+Live AL-Web registration integration must also be verified.

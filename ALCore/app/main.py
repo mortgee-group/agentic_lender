@@ -4,6 +4,7 @@ from app.auth import verify_firebase_token
 from app.users import get_user_profile, create_user_profile
 from app.permissions import require_role
 from app.audit import verify_application_audit
+from app.staff_invitations import resolve_registration_role
 from google.api_core.exceptions import AlreadyExists
 import httpx
 import logging
@@ -115,19 +116,18 @@ def register_user(
             detail="Firebase account has no email address"
         )
 
-    # Self-service registration must not grant staff privileges.
-    if data.role != UserRole.BORROWER:
-        raise HTTPException(
-            status_code=403,
-            detail="Self-registration is restricted to borrowers",
-        )
+    # Staff roles require a valid server-controlled invitation.
+    registration_role = resolve_registration_role(
+        requested_role=data.role,
+        invitation_code=data.invitation_code,
+    )
 
     now = datetime.now(timezone.utc)
 
     profile = UserProfile(
         uid=uid,
         email=email,
-        role=UserRole.BORROWER,
+        role=registration_role,
         display_name=f"{data.first_name} {data.last_name}",
         first_name=data.first_name,
         last_name=data.last_name,

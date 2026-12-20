@@ -7,6 +7,7 @@ from pydantic import (
     ConfigDict,
     field_validator,
     model_validator,
+    SecretStr,
 )
 # Predefined mortgage product interest rate: 400 basis points = 4.00% APR.
 MORTGAGE_APR_BASIS_POINTS = 400
@@ -69,8 +70,11 @@ class UserProfileCreate(BaseModel):
     last_name: str = Field(min_length=1, max_length=50)
     phone_number: str | None = Field(default=None, max_length=20)
 
-    # Preserve the existing client payload; POST /users/me rejects staff roles.
+    # Borrower registration remains compatible with existing clients.
+    # Staff registration requires a valid server-controlled invitation.
     role: UserRole
+
+    invitation_code: SecretStr | None = None
 
 
 class ApplicationStatus(str, Enum):
