@@ -7,19 +7,103 @@ Once installed run these command in terminal
 - `ollama`
 - `ollama pull llama3.2`
 
-## API KEYS
-You will need to register with qroq and openAI or gemini as these will be cloud LLM used in project. Follow the links bellow and create API key for each.
-- `https://platform.openai.com/api-keys`
-- `https://console.groq.com/keys`
-- `https://aistudio.google.com/api-keys`
+## API keys
 
-Once you have API keys. Create a file in root directory .env and add your keys there
+The current default underwriting pipeline uses Groq for cloud LLM tasks and
+Ollama locally. OpenRouter is an optional second cloud provider for the
+valuation task on this test branch. OpenAI and Gemini keys are not required
+for the current default or OpenRouter experiment.
 
-`.env file contents`
+### Get a Groq API key
 
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY\
-GEMINI_API_KEY=YOUR_GEMINI_API_KEY\
-GROQ_API_KEY=YOUR_GROQ_API_KEY
+1. Visit https://console.groq.com/keys and sign in or create an account.
+2. Create an API key, give it a descriptive name (e.g. AgenticLender), and
+   copy it securely.
+3. Add it to the private ALAI/.env file as GROQ_API_KEY.
+
+### Get an OpenRouter API key (free model)
+
+1. Visit https://openrouter.ai/ and create a free account or sign in.
+2. Open https://openrouter.ai/settings/keys.
+3. Select Create API Key, give it a descriptive name (e.g. AgenticLender),
+   and create the key. Copy the full key and keep it private.
+4. No card or credit purchase is needed to use designated free model variants.
+   Do not add a payment method or enable automatic credit top-ups for this test.
+   Free variants are rate-limited (currently 20 requests/minute and 50/day
+   for accounts without purchases); requests may fail when the limit is reached.
+   Check https://openrouter.ai/collections/free-models for current availability.
+5. In the repository's ALAI directory, create or edit the file named .env
+   (not ALWeb/.env.local, not .venv/.env, and not .env.txt).
+
+On Windows PowerShell, from the repository root:
+
+```powershell
+cd ALAI
+notepad .env
+```
+
+For the OpenRouter underwriting experiment, use the following entries:
+
+```dotenv
+GROQ_API_KEY=your_private_groq_key
+OPENROUTER_API_KEY=your_private_openrouter_key
+OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
+VALUATION_LLM_PROVIDER=openrouter
+```
+
+Replace the placeholders with your own keys. If only running the standalone
+OpenRouter smoke test, the Groq key is not needed. Keep the keys private;
+ALAI/.env is gitignored. Never commit credentials, place them in frontend
+configuration, or share them in screenshots or messages. If a key has been
+exposed, revoke it on the provider's API keys page and create a replacement.
+
+For the legacy optional Gemini/OpenAI configurations, keys can be created at
+https://aistudio.google.com/api-keys and https://platform.openai.com/api-keys.
+
+## OpenRouter valuation experiment (synthetic data only)
+
+The default is still Groq. This branch can test a second cloud model without
+changing the existing deterministic Random Forest, /ai/assess, or prediction endpoints.
+Follow the API key instructions above, then ensure the private ALAI/.env file
+contains the following OpenRouter settings:
+
+```dotenv
+OPENROUTER_API_KEY=your_private_key
+OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
+VALUATION_LLM_PROVIDER=openrouter
+```
+
+After installing requirements, run from ALAI:
+
+```powershell
+python -m openrouter_valuation
+python -m unittest discover -s tests -p test_openrouter_valuation.py
+```
+
+The first command sends one synthetic collateral prompt and prints the actual
+model, tokens, cost (if reported), and validated valuation JSON. It does not
+need Groq, Ollama or the trained model. The second runs offline mocked tests.
+For a full synthetic underwriting assessment, start ALAI with the .env file
+and POST to /api/v1/ai/underwrite.
+
+```powershell
+uvicorn app.main:app --env-file .env --host 0.0.0.0 --port 8000
+```
+
+The selected valuation task sends only the numeric RF
+figures, asking price and requested loan (no previous agent context or raw
+borrower details). Other agents and RF verification remain unchanged.
+The server log records the OpenRouter model and usage. Output is capped at
+512 completion tokens (including any reasoning); the request asks OpenRouter to
+turn reasoning off. If the provider ignores that setting and exhausts the budget,
+the test reports the token-limit failure explicitly. JSON is validated locally
+because the selected endpoint does not enforce structured output.
+On quota exhaustion (429), missing credentials, invalid output or timeout,
+the experiment fails explicitly rather than hiding an unsuccessful test behind
+Groq fallback. Set VALUATION_LLM_PROVIDER=groq (or remove it) and restart to
+restore the original behavior. Free model availability and quotas can change.
+Use synthetic data only; the NVIDIA free endpoint prohibits personal or
+confidential information. No API key or billing details belong in git.
 
 # How to run
 ## Create venv using python 3.12
