@@ -47,3 +47,8 @@ test("send validation trims input, enforces length and verifies confirmed messag
  assert.throws(()=>validateSent(message("1"),c,staff,"Test message"));
  assert.throws(()=>validateSent(message("1","staff"),c,staff,"different"));
 });
+
+test("conversation preview sender must be a non-empty participant ID",()=>{
+ for(const sender of [{},123,"","outsider"])assert.throws(()=>parseConversation({...c,lastMessageSenderId:sender},staff));
+ for(const sender of [null,"borrower","staff"])assert.equal(parseConversation({...c,lastMessageSenderId:sender},staff).lastMessageSenderId,sender);
+});
