@@ -1,0 +1,6 @@
+<resources>
+    <string name="support_discard_title">Discard support draft?</string>
+    <string name="support_discard_detail">Leaving will delete your unsent subject and message.</string>
+    <string name="support_keep_editing">Keep editing</string>
+    <string name="support_discard_leave">Discard and leave</string>
+</resources>

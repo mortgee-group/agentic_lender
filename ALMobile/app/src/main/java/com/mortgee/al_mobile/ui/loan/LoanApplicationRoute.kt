@@ -43,6 +43,8 @@ import com.mortgee.al_mobile.ui.messaging.MessagingContactsPane
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsUiState
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsViewModel
 import com.mortgee.al_mobile.ui.messaging.StartStatus
+import com.mortgee.al_mobile.ui.support.SupportRoute
+import com.mortgee.al_mobile.ui.support.SupportViewModel
 
 internal class ContactsSelection(
     val owner: SessionKey,
@@ -374,6 +376,43 @@ internal class ContactsConversationBridge {
     }
 }
 
+/** Only mounted when loan editing and application status are both closed. */
+@Composable
+internal fun BorrowerLandingContent(
+    authenticatedState: SessionState.Authenticated,
+    liveBorrowerKey: SessionKey?,
+    support: SupportViewModel?,
+    onSignOut: (() -> Unit)?,
+    onStartLoanApplication: () -> Unit,
+    onViewApplicationStatuses: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val key = authenticatedState.key
+    val supportOwner = support?.openOwner?.collectAsStateWithLifecycle()?.value
+    val draft = support?.state?.collectAsStateWithLifecycle()?.value
+    val available = support?.takeIf {
+        liveBorrowerKey == key && authenticatedState.activeBorrowerKey() == key &&
+            draft != null && it.owns(key, draft)
+    }
+    if (available != null && supportOwner == key) {
+        SupportRoute(
+            expectedOwner = key,
+            onBack = { available.close(key) },
+            modifier = modifier,
+            viewModel = available,
+        )
+    } else {
+        AuthenticatedLandingScreen(
+            authenticatedState = authenticatedState,
+            onSignOut = onSignOut,
+            onStartLoanApplication = onStartLoanApplication,
+            onViewApplicationStatuses = onViewApplicationStatuses,
+            onOpenSupport = available?.let { vm -> { vm.open(key) } },
+            modifier = modifier,
+        )
+    }
+}
+
 @Composable
 fun LoanApplicationRoute(
     authenticatedState: SessionState.Authenticated,
@@ -580,8 +619,10 @@ fun LoanApplicationRoute(
                 }
             }
         } else {
-            AuthenticatedLandingScreen(
+            BorrowerLandingContent(
                 authenticatedState = authenticatedState,
+                liveBorrowerKey = liveBorrowerKey,
+                support = if (liveBorrowerKey == key && isBorrower) hiltViewModel<SupportViewModel>() else null,
                 onSignOut = onSignOut,
                 onStartLoanApplication = {
                     showDiscardDialog = false
