@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loan_debt_annual_repayments_label">Total existing debt repayments per year (€)</string>
+    <string name="loan_debt_annual_repayments_help">Enter total annual repayments, not outstanding balance. For fixed monthly payments, multiply by 12.</string>
+</resources>

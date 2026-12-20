@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -31,7 +32,7 @@ internal sealed interface ConversationThreadHistory {
     data object Empty : ConversationThreadHistory
     data object Unavailable : ConversationThreadHistory
 
-    /** Authoritative newest-first order, preserved from top to bottom. */
+    /** Authoritative newest-first order. The thread places index zero at the bottom. */
     data class Loaded(val messages: List<ConversationThreadMessage>) : ConversationThreadHistory
 }
 
@@ -115,7 +116,8 @@ internal fun ConversationThreadPane(
     val refresh = stringResource(R.string.conversation_thread_refresh)
     val unknownTime = stringResource(R.string.conversation_thread_time_unknown)
     val target = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-    Column(modifier.fillMaxSize()) {
+    // The host window is edge-to-edge. safeDrawing includes system bars, cutouts and IME.
+    Column(modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack, modifier = target) {
                 Text(stringResource(R.string.conversation_thread_back))
@@ -131,6 +133,7 @@ internal fun ConversationThreadPane(
             }
             ConversationMessageHistory(
                 state = state,
+                newestFirst = true,
                 labels = ConversationMessageHistoryLabels(
                     loadingMessage = stringResource(R.string.conversation_thread_loading),
                     emptyMessage = stringResource(R.string.conversation_thread_empty),

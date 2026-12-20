@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
 import com.mortgee.al_mobile.data.session.SessionKey
@@ -26,6 +27,122 @@ class ApplicationStatusScreenTest {
     val composeRule = createComposeRule()
 
     private val key = SessionKey("borrower", 1L)
+
+    @Test
+    fun showsApprovalLikelihoodForAiDeliberatedWithoutDecisionAndPreservesRatiosAndContacts() {
+        var row by mutableStateOf(
+            ApplicationStatusDto(
+                applicationId = "sample-1",
+                lifecycleStatus = "AI_DELIBERATED",
+                underwriterDecision = null,
+                estimatedLtv = 80.5,
+                dti = 34.25,
+                rawApprovalLikelihood = "High",
+            ),
+        )
+        var openedApplicationId: String? = null
+        composeRule.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply { setLocale(Locale.US) }
+            CompositionLocalProvider(LocalConfiguration provides configuration) {
+                ApplicationStatusScreen(
+                    state = ApplicationStatusUiState.Loaded(key, listOf(row)),
+                    onRetry = {},
+                    onBack = {},
+                    onOpenContacts = { openedApplicationId = it },
+                )
+            }
+        }
+
+        for (value in listOf("High", "Medium", "Low")) {
+            composeRule.runOnIdle { row = row.copy(rawApprovalLikelihood = value) }
+            composeRule.onNodeWithText("AI review complete").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Loan-to-value (LTV): 80.5%").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Debt-to-income (DTI): 34.25%").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Indicative approval likelihood: $value")
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+
+        composeRule.onNodeWithContentDescription("Contacts for application sample-1")
+            .performScrollTo()
+            .performClick()
+        composeRule.runOnIdle { assertEquals("sample-1", openedApplicationId) }
+    }
+
+    @Test
+    fun showsUnavailableLikelihoodForAbsentMalformedNonDeliberatedOrUnknownDecision() {
+        var row by mutableStateOf(
+            ApplicationStatusDto(
+                applicationId = "sample-1",
+                lifecycleStatus = "AI_DELIBERATED",
+                underwriterDecision = null,
+                rawApprovalLikelihood = null,
+            ),
+        )
+        composeRule.setContent {
+            ApplicationStatusScreen(ApplicationStatusUiState.Loaded(key, listOf(row)), {}, {})
+        }
+
+        val unavailableCases = listOf(
+            ApplicationStatusDto("sample-1", "AI_DELIBERATED", null, rawApprovalLikelihood = null),
+            ApplicationStatusDto("sample-1", "AI_DELIBERATED", null, rawApprovalLikelihood = "HIGH"),
+            ApplicationStatusDto("sample-1", "AI_DELIBERATED", null, rawApprovalLikelihood = "high"),
+            ApplicationStatusDto("sample-1", "AI_DELIBERATED", null, rawApprovalLikelihood = "Unknown"),
+            ApplicationStatusDto("sample-1", "AI_DELIBERATED", null, rawApprovalLikelihood = 123),
+            ApplicationStatusDto("sample-1", "APPLIED", null, rawApprovalLikelihood = "High"),
+            ApplicationStatusDto("sample-1", "NEW_STATUS", null, rawApprovalLikelihood = "High"),
+            ApplicationStatusDto("sample-1", "AI_DELIBERATED", "PENDING_REVIEW", rawApprovalLikelihood = "High"),
+        )
+
+        for (candidate in unavailableCases) {
+            composeRule.runOnIdle { row = candidate }
+            composeRule.onNodeWithText("Indicative approval likelihood: Not available yet")
+                .performScrollTo()
+                .assertIsDisplayed()
+            composeRule.onNodeWithText("Indicative approval likelihood: High").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun suppressesApprovalLikelihoodAfterFinalDecisionWhilePreservingFinalStatus() {
+        var row by mutableStateOf(
+            ApplicationStatusDto(
+                applicationId = "sample-1",
+                lifecycleStatus = "AI_DELIBERATED",
+                underwriterDecision = "REJECTED",
+                rawApprovalLikelihood = "High",
+            ),
+        )
+        composeRule.setContent {
+            ApplicationStatusScreen(ApplicationStatusUiState.Loaded(key, listOf(row)), {}, {})
+        }
+
+        val finalCases = listOf(
+            Triple("AI_DELIBERATED", "REJECTED", "Not approved"),
+            Triple("AI_DELIBERATED", "APPROVED", "AI review complete"),
+            Triple("UNDERWRITER_APPROVED", "APPROVED", "Approved"),
+            Triple("UNDERWRITER_APPROVED", null, "Approved"),
+            Triple("UNDERWRITER_APPROVED", "REJECTED", "Not approved"),
+            Triple("FUNDED", "APPROVED", "Funded"),
+            Triple("CLOSED", null, "Closed"),
+        )
+
+        for ((lifecycle, decision, expectedStatus) in finalCases) {
+            composeRule.runOnIdle {
+                row = ApplicationStatusDto(
+                    applicationId = "sample-1",
+                    lifecycleStatus = lifecycle,
+                    underwriterDecision = decision,
+                    rawApprovalLikelihood = "High",
+                )
+            }
+            composeRule.onNodeWithText(expectedStatus).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Indicative approval likelihood: Not applicable after final decision")
+                .performScrollTo()
+                .assertIsDisplayed()
+            composeRule.onNodeWithText("Indicative approval likelihood: High").assertDoesNotExist()
+        }
+    }
 
     @Test
     fun showsApplicationIdAndReadableStatusIncludingRejectionOverride() {

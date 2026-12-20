@@ -133,4 +133,23 @@ class LoanLandingActionTest {
             action.assertDoesNotExist()
         }
     }
+
+    @Test
+    fun onlyBorrowerWithCallbackCanRateService() {
+        var calls = 0
+        var session by mutableStateOf<SessionState.Authenticated?>(syntheticSession(BackendRole.BORROWER))
+        var callback by mutableStateOf<(() -> Unit)?>(null)
+        composeRule.setContent {
+            AuthenticatedLandingScreen(authenticatedState = session, onRateService = callback)
+        }
+        val action = composeRule.onNodeWithText("Rate our service")
+        action.assertDoesNotExist()
+        composeRule.runOnIdle { callback = { calls++ } }
+        action.performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, calls) }
+        for (role in listOf(BackendRole.BROKER, BackendRole.UNDERWRITER, null)) {
+            composeRule.runOnIdle { session = role?.let { syntheticSession(it) } }
+            action.assertDoesNotExist()
+        }
+    }
 }
