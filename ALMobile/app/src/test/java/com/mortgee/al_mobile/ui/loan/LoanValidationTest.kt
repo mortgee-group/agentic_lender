@@ -318,6 +318,11 @@ class LoanValidationTest {
         val corkJsonMap = moshi.adapter(Map::class.java).fromJson(corkJson) as Map<*, *>
         val corkPropertyMap = corkJsonMap["property"] as Map<*, *>
         assertEquals("co. Cork", corkPropertyMap["county"])
+        // Annual repayments are submitted unchanged, with the existing API field name.
+        assertEquals(10000.0, corkJsonMap["existingDebtLiabilities"])
+        val fractionalDebt = prepareLoan(completeWithDebt.edit(LoanField.DEBT, "1234.56"))
+        assertTrue(fractionalDebt.errors.isEmpty())
+        assertEquals(1234.56, requireNotNull(fractionalDebt.value).existingDebtLiabilities, 0.0)
 
         // Repeat with "", "Cork" and "co. Atlantis" and verify that no request can be built
         for (invalidCounty in listOf("", "Cork", "co. Atlantis")) {
