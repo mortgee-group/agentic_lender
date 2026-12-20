@@ -112,7 +112,7 @@ Use the **API connection status** sidebar link to check AL-Core health, token ac
 ## Demonstration workflow
 
 1. **Borrower:** Register or sign in, submit a fictional mortgage with property and financial inputs, record the application ID.
-2. **Assigned broker:** Sign in, open Assigned Pipeline, view the new application and run property assessment. Open its Collateral dossier; confirm the saved ML valuation and affordability details persist.
+2. **Assigned broker:** Sign in, open Assigned Pipeline, view the new application, confirm the Android appraisal payment is verified, and run property assessment. Open its Collateral dossier; confirm the saved ML valuation and affordability details persist.
 3. **Underwriter:** Open the same record, run AI underwriting, review the saved credit memo and dedicated AI Audit Console, then approve or reject. Approval requires explicit human review and confirmation of the fixed development product rate. A rejection closes the application; it does not mint or fund a loan.
 4. **Approved path:** Approval triggers automatic tokenization in AL-Core. Open the settlement panel and refresh, check token ID, transaction hash and audit verification. A pending mint may be recovered via the existing backend endpoint; do not blindly repeat it. Funding is enabled only on a completed, matching verified tokenization. Confirm simulated funding, then close the funded mortgage.
 5. **Reports:** In Settlement & Export, select this application, download the individual PDF/CSV audit packs and portfolio CSV. Reports are read-only and the PDF itself is not digitally signed.
@@ -162,6 +162,6 @@ The six focused suites cover profile validation, audit evidence matching, portfo
 - The standalone AI preview and single-loan stress example use explicitly labelled fictional/local inputs. Do not use them as evidence of live AI inference.
 - Chat uses REST polling and manual refresh, with cursor pagination. Push notifications, read receipts, editing and attachments are not implemented. Ambiguous sends require explicit history review; no automatic resend.
 - Audit packs contain sensitive information; the PDF writer transliterates non-ASCII text, while CSV preserves Unicode and is protected against spreadsheet formula injection. Neither file is independently signed.
-- The web portal does not implement sandbox appraisal payments; these belong to the borrower/mobile and backend workflow.
+- The web portal shows server-verified appraisal payment status and gates new broker assessments until payment is verified. Checkout remains in Android; see [appraisal payment status](docs/APPRAISAL_PAYMENT_STATUS.md).
 
 The Stage 1–3 testing guides are historical prototype records only and are not current login, setup or acceptance instructions.

@@ -33,6 +33,7 @@ import com.mortgee.al_mobile.ui.note.eligibleNoteRow
 import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
 import com.mortgee.al_mobile.data.network.ApprovalLikelihood
+import com.mortgee.al_mobile.ui.payment.eligibleAppraisalRow
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,6 +45,7 @@ fun ApplicationStatusScreen(
     modifier: Modifier = Modifier,
     onOpenContacts: ((String) -> Unit)? = null,
     onOpenDigitalLoanNote: ((String) -> Unit)? = null,
+    onOpenAppraisalPayment: ((String) -> Unit)? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val percent = remember(locale) {
@@ -129,6 +131,20 @@ fun ApplicationStatusScreen(
                                             .semantics { contentDescription = description },
                                     ) {
                                         Text(stringResource(R.string.note_status_action))
+                                    }
+                                }
+                                if (onOpenAppraisalPayment != null &&
+                                    eligibleAppraisalRow(state.owner, state.rows, row.applicationId)
+                                ) {
+                                    val paymentDescription = stringResource(
+                                        R.string.appraisal_status_action_for, row.applicationId,
+                                    )
+                                    OutlinedButton(
+                                        onClick = { onOpenAppraisalPayment(row.applicationId) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                            .semantics { contentDescription = paymentDescription },
+                                    ) {
+                                        Text(stringResource(R.string.appraisal_status_action))
                                     }
                                 }
                                 Text(

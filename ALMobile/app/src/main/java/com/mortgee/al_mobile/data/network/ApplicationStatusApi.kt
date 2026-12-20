@@ -22,6 +22,8 @@ data class ApplicationStatusDto(
     @Json(name = "DTI") val dti: Double? = null,
     @Json(name = "approvalLikelihood") private val rawApprovalLikelihood: Any? = null,
 ) {
+    val borrowerId: String? get() = rawBorrowerId as? String
+
     val approvalLikelihood: ApprovalLikelihood?
         get() = when (rawApprovalLikelihood as? String) {
             "High" -> ApprovalLikelihood.HIGH

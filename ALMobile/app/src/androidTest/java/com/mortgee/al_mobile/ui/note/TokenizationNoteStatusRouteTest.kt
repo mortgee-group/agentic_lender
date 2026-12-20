@@ -37,6 +37,7 @@ import com.mortgee.al_mobile.ui.loan.LoanApplicationViewModel
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
 import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
 import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
+import com.mortgee.al_mobile.ui.payment.AppraisalPaymentRouteViewModel
 import com.mortgee.al_mobile.ui.support.SupportViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 import kotlinx.coroutines.runBlocking
@@ -106,6 +107,10 @@ class TokenizationNoteStatusRouteTest {
                 SupportViewModel::class.java -> SupportViewModel(sessions) { _, _ ->
                     error("No support submission expected")
                 } as T
+                AppraisalPaymentRouteViewModel::class.java -> AppraisalPaymentRouteViewModel(
+                    sessions, { _, _, _ -> error("No appraisal payment request expected") },
+                    approvedSandboxKey = null,
+                ) as T
                 TokenizationNoteRouteViewModel::class.java -> TokenizationNoteRouteViewModel(
                     sessions, { scope, guard ->
                         assertTrue(guard(scope))
@@ -126,6 +131,7 @@ class TokenizationNoteStatusRouteTest {
         provider[BorrowerConversationSelectionViewModel::class.java]
         provider[ReviewRouteViewModel::class.java]
         provider[SupportViewModel::class.java]
+        provider[AppraisalPaymentRouteViewModel::class.java]
         note = provider[TokenizationNoteRouteViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner {
             override val viewModelStore = store

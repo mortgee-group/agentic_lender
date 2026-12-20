@@ -35,6 +35,7 @@ class ApplicationStatusApiTest {
                             "applicationId": "a1",
                             "lifecycleStatus": "APPLIED",
                             "borrowerId": "fixture-borrower",
+                            "approvalLikelihood": "High",
                             "sellerAskingPrice": 350000.0,
                             "unrelatedField": {"nested": true}
                           },
@@ -60,6 +61,7 @@ class ApplicationStatusApiTest {
                         lifecycleStatus = "APPLIED",
                         underwriterDecision = null,
                         rawBorrowerId = "fixture-borrower",
+                        rawApprovalLikelihood = "High",
                     ),
                     ApplicationStatusDto(
                         applicationId = "a2",
@@ -69,6 +71,7 @@ class ApplicationStatusApiTest {
                 ),
                 response.body(),
             )
+            assertEquals(ApprovalLikelihood.HIGH, response.body()?.first()?.approvalLikelihood)
             assertEquals(1, server.requestCount)
 
             val recorded = server.takeRequest()

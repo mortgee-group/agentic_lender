@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -225,4 +228,27 @@ class ApplicationStatusScreenTest {
         composeRule.runOnIdle { row = row.copy(estimatedLtv = 80.1256, dti = 25.25) }
         assertRatios("80.13%", "25.25%")
     }
+    @Test
+    fun onlyOwnedAppliedRowShowsPaymentEntryAndContactsRemainAvailable() {
+        var opened: String? = null
+        var state by mutableStateOf<ApplicationStatusUiState>(ApplicationStatusUiState.Loaded(key, listOf(
+            ApplicationStatusDto("mine", "APPLIED", rawBorrowerId = key.uid),
+            ApplicationStatusDto("foreign", "APPLIED", rawBorrowerId = "other"),
+            ApplicationStatusDto("closed", "CLOSED", rawBorrowerId = key.uid),
+            ApplicationStatusDto("unknown-owner", "APPLIED"),
+        )))
+        composeRule.setContent {
+            ApplicationStatusScreen(state, {}, {}, onOpenContacts = {}, onOpenAppraisalPayment = { opened = it })
+        }
+        composeRule.onNodeWithContentDescription("Appraisal fee for application mine").performScrollTo()
+            .assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.runOnIdle { assertEquals("mine", opened) }
+        composeRule.onNodeWithContentDescription("Appraisal fee for application foreign").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Appraisal fee for application closed").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Appraisal fee for application unknown-owner").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Contacts for application mine").assertExists()
+        composeRule.runOnIdle { state = ApplicationStatusUiState.Loading(key) }
+        composeRule.onNodeWithText("Appraisal fee").assertDoesNotExist()
+    }
+
 }
