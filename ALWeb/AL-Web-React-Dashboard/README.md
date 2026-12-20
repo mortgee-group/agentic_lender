@@ -103,9 +103,9 @@ For a local stack use different ports for AL-Core (e.g. 8000) and AL-AI (e.g. 50
 
 ## Access and staff provisioning
 
-Public registration is borrower-only. Firebase creates the identity and AL-Core creates its Firestore profile with the verified UID/email. Existing staff profiles are not changed. Broker and underwriter accounts are provisioned by an authorised project administrator, not through the public registration form.
+Registration supports borrowers, brokers and underwriters. Firebase creates the identity and AL-Core creates the Firestore profile with the verified UID/email. Staff registration requires a server-validated invitation; borrowers do not need a code. Existing profiles cannot be overwritten.
 
-See [staff account provisioning](../../ALCore/docs/STAFF_ACCOUNT_PROVISIONING.md) for precise Firebase steps. If a borrower identity was created but the profile request failed, use **Complete borrower signup** with the same email/password. Staff without a profile must contact an administrator. Missing or invalid profiles do not grant portal access. No legacy demo-role mapping or localStorage fallback is used.
+See [staff invitations](../../ALCore/docs/STAFF_INVITATIONS.md). Obtain the appropriate invitation from the project administrator; AL-Web does not embed or store invitation codes. If a Firebase identity was created but the profile request failed, use **Complete signup** with the same email/password, intended role and (for staff) correct invitation. Fixed demonstration codes are for synthetic data only and are not production security. Missing or invalid profiles do not grant portal access. No legacy demo-role mapping or localStorage fallback is used.
 
 Use the **API connection status** sidebar link to check AL-Core health, token acceptance, profile identity and permitted role. Never share passwords or ID tokens. The deployed Firestore rules and project IAM must disallow untrusted writes to user roles.
 
@@ -139,7 +139,7 @@ The six focused suites cover profile validation, audit evidence matching, portfo
 | Firebase cannot initialise/sign in | Confirm Web SDK config and Email/Password authentication, correct project and permitted domain |
 | 401 | Sign in again; confirm the Firebase project matches AL-Core |
 | 403 | Confirm trusted role, broker assignment or conversation eligibility; do not bypass the permission check |
-| 404 on profile or evidence | Missing staff profile requires administrator provisioning; incomplete borrower signup uses the recovery flow; missing saved assessment/evidence remains unavailable |
+| 404 on profile or evidence | Missing profile uses Complete signup with the intended role and staff invitation if needed; missing saved assessment/evidence remains unavailable |
 | 409 | Lifecycle prerequisite or concurrent operation; refresh the application before another action |
 | 502/503 during AI or settlement | Verify AL-Core connectivity to AL-AI, model/LLM configuration or blockchain service, as applicable |
 | Blockchain UNAVAILABLE/MISMATCH/PENDING | Check the designated chain, contract, saved evidence and backend logs with the AL-Core owner; historical tokens on other instances may not verify. Do not overwrite or re-mint uncertain historical records |

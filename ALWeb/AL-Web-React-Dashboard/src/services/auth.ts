@@ -1,7 +1,8 @@
 import {createUserWithEmailAndPassword,onAuthStateChanged,signInWithEmailAndPassword,signOut,type User} from "firebase/auth";
 import {getFirebaseAuth} from "../firebase/firebase";
 import {createCoreProfile,getCoreProfile,ApiError} from "./api";
-import {verifiedProfile,MISSING_PROFILE_MESSAGE,type AuthUser} from "../utils/authProfile";
+import type {PortalRole} from "../types/roles";
+import {verifiedProfile,registrationProfilePayload,MISSING_PROFILE_MESSAGE,type AuthUser} from "../utils/authProfile";
 export type {AuthUser} from "../utils/authProfile";
 
 function readableAuthError(error: unknown): Error {
@@ -53,33 +54,35 @@ function validateDetails(firstName:string,lastName:string,phoneNumber:string){
   throw new Error("Enter a first name (1–30 characters) and last name (1–50 characters).");
  if(!phoneNumber.trim()||phoneNumber.trim().length>20)throw new Error("Enter a phone number of up to 20 characters.");
 }
-/** POST only a borrower profile. Recover a confirmed same-UID borrower on an ambiguous response. */
-async function createBorrower(user:User,firstName:string,lastName:string,phoneNumber:string){
+/** Only accept the profile returned by AL-Core for the same UID and requested role. */
+async function createProfile(user:User,firstName:string,lastName:string,phoneNumber:string,role:PortalRole,invitationCode:string){
  identity(user);
  try{
-  const profile=await createCoreProfile(firstName,lastName,phoneNumber);
-  return verifiedProfile(profile,identity(user),true);
+  const profile=await createCoreProfile(firstName,lastName,phoneNumber,role,invitationCode);
+  return verifiedProfile(profile,identity(user),role);
  }catch(e){
   try{
    const profile=await getCoreProfile();
-   return verifiedProfile(profile,identity(user),true);
+   return verifiedProfile(profile,identity(user),role);
   }catch{/* Do not delete the Firebase identity or send another POST. */}
-  throw new Error("Firebase account exists, but borrower profile creation could not be confirmed. Use Complete borrower signup with the same account, or contact the project team. "+(e instanceof Error?e.message:""));
+  throw new Error("Firebase account exists, but the requested profile could not be confirmed. Use Complete signup with the same account and correct role/invitation, or contact the project team. "+(e instanceof ApiError&&e.status===403?"Staff invitation rejected.":e instanceof ApiError&&e.status===409?"A profile already exists; sign in normally.":""));
  }
 }
-export async function register(email:string,password:string,firstName:string,lastName:string,phoneNumber:string):Promise<AuthUser>{
+export async function register(email:string,password:string,firstName:string,lastName:string,phoneNumber:string,role:PortalRole,invitationCode:string):Promise<AuthUser>{
  validateDetails(firstName,lastName,phoneNumber);
+ registrationProfilePayload(firstName,lastName,phoneNumber,role,invitationCode);
  let created:User;
  try{created=(await createUserWithEmailAndPassword(getFirebaseAuth(),email.trim(),password)).user;}
  catch(e){throw readableAuthError(e);}
- try{return await createBorrower(created,firstName,lastName,phoneNumber);}
+ try{return await createProfile(created,firstName,lastName,phoneNumber,role,invitationCode);}
  catch(e){await safeSignOut();throw readableAuthError(e);}
 }
-/** Explicit recovery for an already-created Firebase borrower with no AL-Core profile.
- * Existing profiles are never overwritten; staff without a profile need an administrator.
+/** Explicit recovery for an existing Firebase identity with no AL-Core profile.
+ * Existing profiles are never overwritten; staff still require AL-Core invitation validation.
  */
-export async function completeBorrowerSignup(email:string,password:string,firstName:string,lastName:string,phoneNumber:string):Promise<AuthUser>{
+export async function completeSignup(email:string,password:string,firstName:string,lastName:string,phoneNumber:string,role:PortalRole,invitationCode:string):Promise<AuthUser>{
  validateDetails(firstName,lastName,phoneNumber);
+ registrationProfilePayload(firstName,lastName,phoneNumber,role,invitationCode);
  let signedIn=false;
  try{
   const user=(await signInWithEmailAndPassword(getFirebaseAuth(),email.trim(),password)).user;signedIn=true;
@@ -90,7 +93,7 @@ export async function completeBorrowerSignup(email:string,password:string,firstN
   }catch(e){
    if(!(e instanceof ApiError&&e.status===404))throw e;
   }
-  return await createBorrower(user,firstName,lastName,phoneNumber);
+  return await createProfile(user,firstName,lastName,phoneNumber,role,invitationCode);
  }catch(e){if(signedIn)await safeSignOut();throw readableAuthError(e);}
 }
 export async function getCurrentUser():Promise<AuthUser|null>{
