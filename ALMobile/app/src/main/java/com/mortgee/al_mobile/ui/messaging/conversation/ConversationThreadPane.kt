@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -115,7 +116,8 @@ internal fun ConversationThreadPane(
     val refresh = stringResource(R.string.conversation_thread_refresh)
     val unknownTime = stringResource(R.string.conversation_thread_time_unknown)
     val target = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-    Column(modifier.fillMaxSize()) {
+    // The host window is edge-to-edge. safeDrawing includes system bars, cutouts and IME.
+    Column(modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack, modifier = target) {
                 Text(stringResource(R.string.conversation_thread_back))

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -63,6 +64,11 @@ class TokenizationNoteRouteTest {
                     route, onBack = { backs++ })
             }
         }
+        // Wait for the newly launched activity to attach its Compose hierarchy.
+        // Missing roots still fail by timeout; all later assertions remain strict.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
         composeRule.waitForIdle()
     }
 
@@ -85,7 +91,11 @@ class TokenizationNoteRouteTest {
         composeRule.onNodeWithText("Note status unavailable.").assertIsDisplayed()
         composeRule.onNodeWithText("Refresh note status").assertDoesNotExist()
         composeRule.onNodeWithText("Back").performClick()
-        composeRule.runOnIdle { assertEquals(0, reads); assertEquals(1, backs) }
+        composeRule.runOnIdle {
+            assertEquals(0, reads)
+            assertEquals(1, backs)
+            assertNull(controller.owner.state.value.selection)
+        }
     }
 
     @Test fun authorizationLossHidesOldRecordAndRetiresSelection() {

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.mortgee.al_mobile.ui.note.eligibleNoteRow
 import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
+import com.mortgee.al_mobile.data.network.ApprovalLikelihood
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,12 +139,42 @@ fun ApplicationStatusScreen(
                                     stringResource(R.string.application_status_dti, formatRatio(row.dti)),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
+                                Text(
+                                    stringResource(
+                                        R.string.application_status_likelihood,
+                                        stringResource(approvalLikelihoodLabel(row)),
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private fun approvalLikelihoodLabel(row: ApplicationStatusDto): Int {
+    if (row.underwriterDecision == "APPROVED" || row.underwriterDecision == "REJECTED") {
+        return R.string.application_status_likelihood_not_applicable
+    }
+    return when (row.lifecycleStatus) {
+        "UNDERWRITER_APPROVED", "FUNDED", "CLOSED" ->
+            R.string.application_status_likelihood_not_applicable
+        "AI_DELIBERATED" -> {
+            if (row.underwriterDecision != null) {
+                R.string.application_status_not_available
+            } else {
+                when (row.approvalLikelihood) {
+                    ApprovalLikelihood.HIGH -> R.string.application_status_likelihood_high
+                    ApprovalLikelihood.MEDIUM -> R.string.application_status_likelihood_medium
+                    ApprovalLikelihood.LOW -> R.string.application_status_likelihood_low
+                    null -> R.string.application_status_not_available
+                }
+            }
+        }
+        else -> R.string.application_status_not_available
     }
 }
 

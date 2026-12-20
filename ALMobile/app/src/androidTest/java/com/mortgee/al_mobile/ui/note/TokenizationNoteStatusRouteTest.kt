@@ -2,6 +2,8 @@ package com.mortgee.al_mobile.ui.note
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -136,7 +138,8 @@ class TokenizationNoteStatusRouteTest {
         composeRule.onNodeWithText("does not independently verify the blockchain", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Back").performScrollTo().performClick()
         composeRule.onNodeWithText("Your applications").assertIsDisplayed()
-        composeRule.onNodeWithText("Submitted").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("Submitted") and hasAnySibling(hasText("Application ID: mine")))
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Contacts for application mine").assertExists()
         composeRule.onNodeWithContentDescription("Digital loan note for application closed").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle {
