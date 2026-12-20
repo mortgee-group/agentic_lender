@@ -55,7 +55,9 @@ uvicorn app.main:app --env-file .env --host 0.0.0.0 --port 8000
 figures, asking price and requested loan (no previous agent context or raw
 borrower details). Other agents and RF verification remain unchanged.
 The server log records the OpenRouter model and usage. Output is capped at
-512 completion tokens (including any reasoning); JSON is validated locally
+512 completion tokens (including any reasoning); the request asks OpenRouter to
+turn reasoning off. If the provider ignores that setting and exhausts the budget,
+the test reports the token-limit failure explicitly. JSON is validated locally
 because the selected endpoint does not enforce structured output.
 On quota exhaustion (429), missing credentials, invalid output or timeout,
 the experiment fails explicitly rather than hiding an unsuccessful test behind

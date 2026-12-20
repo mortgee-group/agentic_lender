@@ -39,6 +39,7 @@ class OpenRouterTests(unittest.TestCase):
         body = post.call_args.kwargs["json"]
         self.assertEqual(body["model"], DEFAULT_MODEL)
         self.assertEqual(body["max_tokens"], MAX_TOKENS)
+        self.assertEqual(body["reasoning"], {"enabled": False})
         self.assertEqual(body["messages"], [{"role": "user", "content": PROMPT}])
 
     @patch.dict(os.environ, {}, clear=True)
@@ -69,3 +70,16 @@ class OpenRouterTests(unittest.TestCase):
                 post.return_value = response
                 with self.assertRaises(OpenRouterValuationError):
                     request_valuation(PROMPT)
+
+    @patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True)
+    @patch("openrouter_valuation.httpx.post")
+    def test_reasoning_exhausts_budget(self, post):
+        payload = reply(finish="length").json()
+        payload["choices"][0]["message"]["content"] = None
+        payload["usage"] = {"completion_tokens": MAX_TOKENS,
+                            "completion_tokens_details": {"reasoning_tokens": MAX_TOKENS}}
+        post.return_value = httpx.Response(200, json=payload,
+                                           request=httpx.Request("POST", "https://openrouter.ai"))
+        with self.assertRaisesRegex(OpenRouterValuationError, "512 reasoning / 512 completion"):
+            request_valuation(PROMPT)
+        post.assert_called_once()

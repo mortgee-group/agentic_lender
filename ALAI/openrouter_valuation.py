@@ -50,6 +50,7 @@ def request_valuation(prompt, model=None):
                 "model": model,
                 "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": MAX_TOKENS,
+                "reasoning": {"enabled": False},
                 "temperature": 0.1,
             },
             timeout=45.0,
@@ -65,7 +66,17 @@ def request_valuation(prompt, model=None):
         payload = response.json()
         choice = payload["choices"][0]
         if choice.get("finish_reason") == "length":
-            raise ValueError("truncated")
+            # A reasoning model can consume the whole completion budget without
+            # emitting any JSON. Report only numerical metadata, not content.
+            usage = payload.get("usage") or {}
+            reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+            completion = usage.get("completion_tokens")
+            if type(reasoning) is int and type(completion) is int:
+                raise OpenRouterValuationError(
+                    f"OpenRouter valuation hit the token limit "
+                    f"({reasoning} reasoning / {completion} completion tokens)"
+                )
+            raise OpenRouterValuationError("OpenRouter valuation hit the token limit")
         content = choice["message"]["content"].strip()
         fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", content, re.I | re.S)
         output = json.loads(fence.group(1) if fence else content)
@@ -102,7 +113,7 @@ def request_valuation(prompt, model=None):
 
 def smoke_test():
     """Standalone synthetic request; no Groq, Ollama or trained model required."""
-    load_dotenv()
+    load_dotenv(".env")
     figures = {"asking_price": 350000, "loan_amount": 280000,
                "predicted_value": 320000, "overvaluation_pct": 9.38, "ltv": 87.5}
     output, evidence = request_valuation(VALUATION_PROMPT.format(**figures))
