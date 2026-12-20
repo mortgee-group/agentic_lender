@@ -13,11 +13,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import com.mortgee.al_mobile.ui.messaging.MessagingContactsPane
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsUiState
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsViewModel
 import com.mortgee.al_mobile.ui.messaging.StartStatus
+import com.mortgee.al_mobile.ui.valuation.PropertyValuationRoute
 
 internal class ContactsSelection(
     val owner: SessionKey,
@@ -425,13 +427,80 @@ fun LoanApplicationRoute(
         (sessionOwner == null || liveBorrowerKey == key)
 
     // Keep this lifecycle-scoped instance above the conditional review destination.
-    // The feature is unavailable without an authoritative live session owner.
     val reviewViewModel: ReviewRouteViewModel? = if (sessionOwner != null && isBorrower) {
         hiltViewModel()
     } else null
-    var reviewOpenOwner by remember(key, isBorrower) { mutableStateOf<SessionKey?>(null) }
-    LaunchedEffect(key, isBorrower, isLoanFormOpen, openOwner) {
-        if (!isBorrower || isLoanFormOpen || openOwner == key) reviewOpenOwner = null
+
+    val canOpenAuxiliary = BorrowerLandingDestinationGate.canAuthorize(
+        expectedOwner = key,
+        authenticatedState = authenticatedState,
+        liveSessionState = liveSessionState,
+        hasLiveSessionOwner = sessionOwner != null,
+    )
+    val landingGate = remember(key, sessionOwner, canOpenAuxiliary, isLoanFormOpen, openOwner == key) {
+        BorrowerLandingDestinationGate(expectedOwner = key)
+    }
+    DisposableEffect(landingGate) {
+        onDispose { landingGate.discard() }
+    }
+    val landingSnapshot by landingGate.state.collectAsStateWithLifecycle()
+    val landingIdle = landingSnapshot as? LandingDestinationState.Idle
+    val activeDestination = landingGate.activeIfEligible(
+        authenticatedState = authenticatedState,
+        liveSessionState = liveSessionState,
+        hasLiveSessionOwner = sessionOwner != null,
+        isLoanFormOpen = isLoanFormOpen,
+        isStatusOpen = openOwner == key,
+        current = landingSnapshot,
+    )
+    LaunchedEffect(landingGate, authenticatedState, liveSessionState, isLoanFormOpen, openOwner) {
+        landingGate.reconcile(
+            authenticatedState = authenticatedState,
+            liveSessionState = liveSessionState,
+            hasLiveSessionOwner = sessionOwner != null,
+            isLoanFormOpen = isLoanFormOpen,
+            isStatusOpen = openOwner == key,
+        )
+    }
+
+    val latestAuthenticatedState by rememberUpdatedState(authenticatedState)
+    val latestSessionOwner by rememberUpdatedState(sessionOwner)
+    val latestViewModel by rememberUpdatedState(viewModel)
+    val latestStatusViewModel by rememberUpdatedState(statusViewModel)
+
+    fun liveLoanIsOpen(): Boolean = latestViewModel.state.value.let {
+        it.phase != LoanPhase.CLOSED && it.owner == key
+    }
+
+    fun openAuxiliary(destination: LandingDestination) {
+        val idle = landingIdle ?: return
+        val owner = latestSessionOwner
+        if (owner !== sessionOwner) return
+        landingGate.tryOpen(
+            expectedIdle = idle,
+            capturedOwner = key,
+            destination = destination,
+            authenticatedState = latestAuthenticatedState,
+            liveSessionState = owner?.sessionState?.value,
+            hasLiveSessionOwner = owner != null,
+            isLoanFormOpen = liveLoanIsOpen(),
+            isStatusOpen = latestStatusViewModel.openOwner.value == key,
+        )
+    }
+
+    fun claimExistingLandingAction(): Boolean {
+        val idle = landingIdle ?: return false
+        val owner = latestSessionOwner
+        if (owner !== sessionOwner || latestAuthenticatedState.activeBorrowerKey() != key) return false
+        // Preserve the established null-session test fixture seam for loan/status, while
+        // requiring a current live borrower in the real authenticated route.
+        if (owner != null && owner.sessionState.value.activeBorrowerKey() != key) return false
+        return landingGate.claimIdleForExistingAction(
+            expectedIdle = idle,
+            capturedOwner = key,
+            isLoanFormOpen = liveLoanIsOpen(),
+            isStatusOpen = latestStatusViewModel.openOwner.value == key,
+        )
     }
 
     val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
@@ -592,31 +661,46 @@ fun LoanApplicationRoute(
                     )
                 }
             }
-        } else if (reviewOpenOwner == key && reviewViewModel != null && isBorrower) {
-            ReviewRoute(
-                expectedOwner = key,
-                viewModel = reviewViewModel,
-                onBack = { reviewOpenOwner = null },
-                modifier = modifier,
-            )
+        } else if (activeDestination != null) {
+            androidx.compose.runtime.key(activeDestination) {
+                val close = { landingGate.close(activeDestination); Unit }
+                when (activeDestination.destination) {
+                    LandingDestination.REVIEW -> {
+                        if (reviewViewModel != null) {
+                            ReviewRoute(
+                                expectedOwner = activeDestination.owner,
+                                viewModel = reviewViewModel,
+                                onBack = close,
+                                modifier = modifier,
+                            )
+                        }
+                    }
+                    LandingDestination.VALUATION -> PropertyValuationRoute(
+                        expectedOwner = activeDestination.owner,
+                        onBack = close,
+                        modifier = modifier,
+                    )
+                }
+            }
         } else {
             AuthenticatedLandingScreen(
                 authenticatedState = authenticatedState,
                 onSignOut = onSignOut,
                 onStartLoanApplication = {
-                    showDiscardDialog = false
-                    activePayslipFlow?.abandon(key)
-                    viewModel.open(key)
-                },
-                onViewApplicationStatuses = { statusViewModel.open(key) },
-                onRateService = if (reviewViewModel != null && isBorrower) {
-                    {
-                        val liveLoan = viewModel.state.value
-                        val liveFormOpen = liveLoan.owner == key && liveLoan.phase != LoanPhase.CLOSED
-                        if (sessionOwner?.sessionState?.value?.activeBorrowerKey() == key &&
-                            !liveFormOpen && statusViewModel.openOwner.value != key
-                        ) reviewOpenOwner = key
+                    if (claimExistingLandingAction()) {
+                        showDiscardDialog = false
+                        activePayslipFlow?.abandon(key)
+                        viewModel.open(key)
                     }
+                },
+                onViewApplicationStatuses = {
+                    if (claimExistingLandingAction()) statusViewModel.open(key)
+                },
+                onRateService = if (reviewViewModel != null && canOpenAuxiliary && landingIdle != null) {
+                    { openAuxiliary(LandingDestination.REVIEW) }
+                } else null,
+                onCheckPropertyValue = if (canOpenAuxiliary && landingIdle != null) {
+                    { openAuxiliary(LandingDestination.VALUATION) }
                 } else null,
                 modifier = modifier,
             )

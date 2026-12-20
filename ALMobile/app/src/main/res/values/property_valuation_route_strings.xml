@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="property_valuation_entry">Check property value</string>
+    <string name="property_valuation_discard_title">Discard property valuation?</string>
+    <string name="property_valuation_discard_message">Leaving this screen will discard your entered details and cancel any estimate in progress.</string>
+    <string name="property_valuation_discard_leave">Leave</string>
+    <string name="property_valuation_discard_stay">Stay</string>
+</resources>
