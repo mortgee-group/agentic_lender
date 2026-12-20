@@ -31,7 +31,7 @@ internal sealed interface ConversationThreadHistory {
     data object Empty : ConversationThreadHistory
     data object Unavailable : ConversationThreadHistory
 
-    /** Authoritative newest-first order, preserved from top to bottom. */
+    /** Authoritative newest-first order. The thread places index zero at the bottom. */
     data class Loaded(val messages: List<ConversationThreadMessage>) : ConversationThreadHistory
 }
 
@@ -131,6 +131,7 @@ internal fun ConversationThreadPane(
             }
             ConversationMessageHistory(
                 state = state,
+                newestFirst = true,
                 labels = ConversationMessageHistoryLabels(
                     loadingMessage = stringResource(R.string.conversation_thread_loading),
                     emptyMessage = stringResource(R.string.conversation_thread_empty),
