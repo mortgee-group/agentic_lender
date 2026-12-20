@@ -1,10 +1,11 @@
 import {useEffect,useState} from "react";
-import {ApiError,getCoreApplication,getSavedCoreUnderwriting,displayRate,type CoreApplication,type UnderwritingResponse} from "../services/api";
+import {ApiError,getCoreApplication,getAppraisalPaymentStatus,getSavedCoreUnderwriting,displayRate,type CoreApplication,type UnderwritingResponse} from "../services/api";
 import ApplicationMessaging from "../components/ApplicationMessaging";
 import AiActions from "../components/AiActions";
 import HumanDecision from "../components/HumanDecision";
 import type {PortalRole} from "../types/roles";
 import OnChainSettlement from "../components/OnChainSettlement";
+import {appraisalStatusText,type AppraisalPayment} from "../utils/appraisalPayment";
 
 const euro=new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR",maximumFractionDigits:0});
 const amount=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)?euro.format(n):"—";
@@ -23,6 +24,10 @@ export default function LiveApplicationDetail({applicationId,role,onBack,onOpenA
  const [aiStatus,setAiStatus]=useState<"idle"|"loading"|"loaded"|"missing"|"error">("idle");
  const [aiError,setAiError]=useState("");
  const [aiRefresh,setAiRefresh]=useState(0);
+ const [payment,setPayment]=useState<AppraisalPayment|null>(null);
+ const [paymentStatus,setPaymentStatus]=useState<"loading"|"loaded"|"error">("loading");
+ const [paymentError,setPaymentError]=useState("");
+ const refresh=()=>{setPayment(null);setPaymentStatus("loading");setStatus("loading");setReload(n=>n+1);};
  useEffect(()=>{
   let active=true;setError("");setStatus("loading");
   getCoreApplication(applicationId).then(item=>{
@@ -37,6 +42,14 @@ export default function LiveApplicationDetail({applicationId,role,onBack,onOpenA
    setStatus("error");
   });
   return ()=>{active=false;};
+ },[applicationId,reload]);
+ useEffect(()=>{
+  let active=true;setPayment(null);setPaymentStatus("loading");setPaymentError("");
+  getAppraisalPaymentStatus(applicationId).then(result=>{if(active){setPayment(result);setPaymentStatus("loaded");}}).catch((e:unknown)=>{
+   if(!active)return;
+   setPaymentStatus("error");setPaymentError(e instanceof Error?e.message:"Unable to retrieve appraisal status.");
+  });
+  return()=>{active=false;};
  },[applicationId,reload]);
  useEffect(()=>{
   // Fetch persisted AI evidence only for a signed-in Underwriter and an
@@ -86,7 +99,7 @@ export default function LiveApplicationDetail({applicationId,role,onBack,onOpenA
    <p className="subtitle">Application ID: {applicationId}</p>
   </div><div className="live-detail-actions">
    <button type="button" className="btn secondary" onClick={onBack}>← Back to applications</button>
-   <button type="button" className="btn secondary" onClick={()=>setReload(n=>n+1)} disabled={status==="loading"}>Refresh</button>
+   <button type="button" className="btn secondary" onClick={refresh} disabled={status==="loading"||paymentStatus==="loading"}>Refresh</button>
    {role==="underwriter"&&onOpenAudit&&status==="loaded"&&<button type="button" className="btn secondary" onClick={onOpenAudit}>Open AI Audit</button>}
   </div></div>
   {status==="loading"&&<div className="panel pad" role="status">Loading application from AL-Core…</div>}
@@ -101,6 +114,16 @@ export default function LiveApplicationDetail({applicationId,role,onBack,onOpenA
      {field("Submitted",date(record.submittedAt))}
      {field("Created",date(record.createdAt))}
      {field("Updated",date(record.updatedAt))}
+    </div>
+    <div className="panel pad"><h2>Appraisal fee</h2>
+     {paymentStatus==="loading"&&<p role="status">Checking appraisal payment…</p>}
+     {paymentStatus==="error"&&<p role="alert" className="auth-error">Payment status unavailable. {paymentError}</p>}
+     {paymentStatus==="loaded"&&payment?.applicationId===applicationId&&<>
+      {field("Payment status",appraisalStatusText[payment.appraisalPaymentStatus])}
+      {field("Appraisal fee",new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR"}).format(payment.appraisalFeeAmountCents/100))}
+      {payment.appraisalPaidAt&&field("Verified at",new Date(payment.appraisalPaidAt).toLocaleString("en-IE"))}
+     </>}
+     <p className="core-note">The borrower pays via the Android app. AL-Core verifies payment before any new property assessment. Historical assessments remain available.</p>
     </div>
     <div className="panel pad"><h2>Assessment</h2>
      {field("Estimated LTV",percent(record.estimatedLTV))}
@@ -137,7 +160,7 @@ export default function LiveApplicationDetail({applicationId,role,onBack,onOpenA
     {(aiStatus==="missing"||aiStatus==="error")&&<p role="alert" className="auth-error">{aiError} The human decision form will remain disabled unless genuine evidence is available.</p>}
     <button type="button" className="btn secondary" disabled={aiStatus==="loading"} onClick={()=>setAiRefresh(n=>n+1)}>Reload AI evidence</button>
    </div>}
-   <AiActions applicationId={applicationId} lifecycleStatus={record.lifecycleStatus} role={role} onUpdated={()=>setReload(n=>n+1)} underwritingResult={underwritingResult} onUnderwritingCompleted={onUnderwritingCompleted}/>
+   <AiActions applicationId={applicationId} lifecycleStatus={record.lifecycleStatus} role={role} payment={payment} paymentReady={status==="loaded"&&paymentStatus==="loaded"} onPaymentRefresh={refresh} onUpdated={refresh} underwritingResult={underwritingResult} onUnderwritingCompleted={onUnderwritingCompleted}/>
    <HumanDecision application={record} role={role} aiResultsAvailable={status==="loaded"&&record.lifecycleStatus==="AI_DELIBERATED"&&underwritingResult?.applicationId===record.applicationId&&Boolean(underwritingResult.credit_memo&&underwritingResult.decision)} onUpdated={()=>setReload(n=>n+1)}/>
    {role==="underwriter"&&<OnChainSettlement key={record.applicationId} application={record} ready={status==="loaded"} onUpdated={()=>setReload(n=>n+1)}/>}
    <div className="panel pad"><h2>Assignment</h2>
