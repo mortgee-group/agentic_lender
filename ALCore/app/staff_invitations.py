@@ -1,7 +1,6 @@
-"""Validate private staff invitations for the development environment."""
+"""Validate staff invitations for demonstration."""
 
-import hmac
-import os
+from hmac import compare_digest
 
 from fastapi import HTTPException
 from pydantic import SecretStr
@@ -9,9 +8,10 @@ from pydantic import SecretStr
 from app.models import UserRole
 
 
-STAFF_INVITATION_SETTINGS = {
-    UserRole.BROKER: "BROKER_INVITATION_CODE",
-    UserRole.UNDERWRITER: "UNDERWRITER_INVITATION_CODE",
+# Fixed invitation codes for demonstration purposes only.
+STAFF_INVITATION_CODES = {
+    UserRole.BROKER: "broker_code",
+    UserRole.UNDERWRITER: "underwriter_code",
 }
 
 
@@ -19,7 +19,6 @@ def resolve_registration_role(
     requested_role: UserRole,
     invitation_code: SecretStr | None,
 ) -> UserRole:
-    """Assign a registration role using trusted server configuration."""
 
     supplied_code = (
         invitation_code.get_secret_value()
@@ -27,7 +26,7 @@ def resolve_registration_role(
         else ""
     )
 
-    # Existing borrower registration does not require an invitation.
+    # Borrower registration does not require an invitation.
     if requested_role == UserRole.BORROWER:
         if supplied_code:
             raise HTTPException(
@@ -37,38 +36,15 @@ def resolve_registration_role(
 
         return UserRole.BORROWER
 
-    # Staff registration requires an explicitly supplied invitation.
     if not supplied_code:
         raise HTTPException(
             status_code=403,
             detail="Self-registration is restricted to borrowers",
         )
 
-    setting = STAFF_INVITATION_SETTINGS.get(requested_role)
+    expected_code = STAFF_INVITATION_CODES.get(requested_role)
 
-    if setting is None:
-        raise HTTPException(
-            status_code=403,
-            detail="Invalid staff invitation",
-        )
-
-    expected_code = os.getenv(setting, "")
-
-    broker_code = os.getenv("BROKER_INVITATION_CODE", "")
-    underwriter_code = os.getenv("UNDERWRITER_INVITATION_CODE", "")
-
-    # Fail closed if configuration is missing, weak or ambiguous.
-    if (
-        len(expected_code) < 32
-        or broker_code == underwriter_code
-        or len(supplied_code) > 256
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Invalid staff invitation",
-        )
-
-    if not hmac.compare_digest(
+    if expected_code is None or not compare_digest(
         supplied_code.encode("utf-8"),
         expected_code.encode("utf-8"),
     ):

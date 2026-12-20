@@ -9,14 +9,12 @@ from app.auth import verify_firebase_token
 
 client = TestClient(app)
 
-BROKER_CODE = "test-broker-" + "a" * 40
-UNDERWRITER_CODE = "test-underwriter-" + "b" * 40
+BROKER_CODE = "broker_code"
+UNDERWRITER_CODE = "underwriter_code"
 
 
 @pytest.fixture
 def registration(monkeypatch):
-    monkeypatch.setenv("BROKER_INVITATION_CODE", BROKER_CODE)
-    monkeypatch.setenv("UNDERWRITER_INVITATION_CODE", UNDERWRITER_CODE)
 
     monkeypatch.setitem(
         app.dependency_overrides,
@@ -94,46 +92,6 @@ def test_valid_registration(registration, role, code):
 )
 def test_invalid_invitation(registration, role, code):
     response = register(role, code)
-
-    assert response.status_code == 403
-    registration.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "role,setting,code",
-    [
-        ("broker", "BROKER_INVITATION_CODE", BROKER_CODE),
-        (
-            "underwriter",
-            "UNDERWRITER_INVITATION_CODE",
-            UNDERWRITER_CODE,
-        ),
-    ],
-)
-def test_missing_configuration(
-    registration, monkeypatch, role, setting, code
-):
-    monkeypatch.delenv(setting)
-
-    response = register(role, code)
-
-    assert response.status_code == 403
-    registration.assert_not_called()
-
-
-def test_weak_configuration(registration, monkeypatch):
-    monkeypatch.setenv("BROKER_INVITATION_CODE", "broker")
-
-    response = register("broker", "broker")
-
-    assert response.status_code == 403
-    registration.assert_not_called()
-
-
-def test_identical_invitation_codes(registration, monkeypatch):
-    monkeypatch.setenv("UNDERWRITER_INVITATION_CODE", BROKER_CODE)
-
-    response = register("underwriter", BROKER_CODE)
 
     assert response.status_code == 403
     registration.assert_not_called()
