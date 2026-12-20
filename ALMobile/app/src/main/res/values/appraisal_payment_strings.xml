@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appraisal_config_mismatch">Sandbox configuration does not match the payment. You can still check payment status.</string>
+    <string name="appraisal_not_configured">Sandbox not configured. You can still check payment status.</string>
+    <string name="appraisal_route_back">Back</string>
+    <string name="appraisal_status_action">Appraisal fee</string>
+    <string name="appraisal_status_action_for">Appraisal fee for application %1$s</string>
+    <string name="appraisal_route_application">Application ID: %1$s</string>
+    <string name="appraisal_title">Appraisal fee</string>
+    <string name="appraisal_sandbox">Sandbox test payment only. No real funds will be charged.</string>
+    <string name="appraisal_amount">Fee: %1$s</string>
+    <string name="appraisal_unavailable">Payment status unavailable.</string>
+    <string name="appraisal_unpaid">Unpaid</string>
+    <string name="appraisal_pending">Payment pending</string>
+    <string name="appraisal_failed">Payment failed. Verify the existing payment; a replacement cannot be assumed.</string>
+    <string name="appraisal_paid">Paid — verified by the lender</string>
+    <string name="appraisal_loading">Checking payment status…</string>
+    <string name="appraisal_initiating">Preparing sandbox checkout…</string>
+    <string name="appraisal_verifying">Verifying payment…</string>
+    <string name="appraisal_checkout_ready">Sandbox checkout is ready.</string>
+    <string name="appraisal_checkout_open">Waiting for checkout to return.</string>
+    <string name="appraisal_not_sent">Payment request was not sent. Refresh status before trying again.</string>
+    <string name="appraisal_unconfirmed">Payment not confirmed. Refresh status or verify the existing payment.</string>
+    <string name="appraisal_denied">Payment access denied.</string>
+    <string name="appraisal_invalid">Payment request is invalid. Refresh status.</string>
+    <string name="appraisal_not_found">Application not found.</string>
+    <string name="appraisal_conflict">Payment state needs reconciliation. Verify the existing payment or refresh status.</string>
+    <string name="appraisal_service_unavailable">Payment service unavailable. Refresh status or verify an existing payment.</string>
+    <string name="appraisal_verification_required">Checkout returned. Verify payment with the lender; checkout completion alone does not confirm payment.</string>
+    <string name="appraisal_checkout_cancelled">Checkout cancelled. Verify payment before starting again.</string>
+    <string name="appraisal_checkout_failed">Checkout reported a failure. Verify payment before starting again.</string>
+    <string name="appraisal_checkout_expired">Checkout expired. Refresh status or verify the existing payment.</string>
+    <string name="appraisal_checkout_continue">Continue to sandbox checkout</string>
+    <string name="appraisal_pay">Pay appraisal fee</string>
+    <string name="appraisal_resume">Resume checkout</string>
+    <string name="appraisal_verify">Verify payment</string>
+    <string name="appraisal_refresh">Refresh payment status</string>
+</resources>

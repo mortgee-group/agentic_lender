@@ -103,16 +103,16 @@ For a local stack use different ports for AL-Core (e.g. 8000) and AL-AI (e.g. 50
 
 ## Access and staff provisioning
 
-Public registration is borrower-only. Firebase creates the identity and AL-Core creates its Firestore profile with the verified UID/email. Existing staff profiles are not changed. Broker and underwriter accounts are provisioned by an authorised project administrator, not through the public registration form.
+Registration supports borrowers, brokers and underwriters. Firebase creates the identity and AL-Core creates the Firestore profile with the verified UID/email. Staff registration requires a server-validated invitation; borrowers do not need a code. Existing profiles cannot be overwritten.
 
-See [staff account provisioning](../../ALCore/docs/STAFF_ACCOUNT_PROVISIONING.md) for precise Firebase steps. If a borrower identity was created but the profile request failed, use **Complete borrower signup** with the same email/password. Staff without a profile must contact an administrator. Missing or invalid profiles do not grant portal access. No legacy demo-role mapping or localStorage fallback is used.
+See [staff invitations](../../ALCore/docs/STAFF_INVITATIONS.md). Obtain the appropriate invitation from the project administrator; AL-Web does not embed or store invitation codes. If a Firebase identity was created but the profile request failed, use **Complete signup** with the same email/password, intended role and (for staff) correct invitation. Fixed demonstration codes are for synthetic data only and are not production security. Missing or invalid profiles do not grant portal access. No legacy demo-role mapping or localStorage fallback is used.
 
 Use the **API connection status** sidebar link to check AL-Core health, token acceptance, profile identity and permitted role. Never share passwords or ID tokens. The deployed Firestore rules and project IAM must disallow untrusted writes to user roles.
 
 ## Demonstration workflow
 
 1. **Borrower:** Register or sign in, submit a fictional mortgage with property and financial inputs, record the application ID.
-2. **Assigned broker:** Sign in, open Assigned Pipeline, view the new application and run property assessment. Open its Collateral dossier; confirm the saved ML valuation and affordability details persist.
+2. **Assigned broker:** Sign in, open Assigned Pipeline, view the new application, confirm the Android appraisal payment is verified, and run property assessment. Open its Collateral dossier; confirm the saved ML valuation and affordability details persist.
 3. **Underwriter:** Open the same record, run AI underwriting, review the saved credit memo and dedicated AI Audit Console, then approve or reject. Approval requires explicit human review and confirmation of the fixed development product rate. A rejection closes the application; it does not mint or fund a loan.
 4. **Approved path:** Approval triggers automatic tokenization in AL-Core. Open the settlement panel and refresh, check token ID, transaction hash and audit verification. A pending mint may be recovered via the existing backend endpoint; do not blindly repeat it. Funding is enabled only on a completed, matching verified tokenization. Confirm simulated funding, then close the funded mortgage.
 5. **Reports:** In Settlement & Export, select this application, download the individual PDF/CSV audit packs and portfolio CSV. Reports are read-only and the PDF itself is not digitally signed.
@@ -139,7 +139,7 @@ The six focused suites cover profile validation, audit evidence matching, portfo
 | Firebase cannot initialise/sign in | Confirm Web SDK config and Email/Password authentication, correct project and permitted domain |
 | 401 | Sign in again; confirm the Firebase project matches AL-Core |
 | 403 | Confirm trusted role, broker assignment or conversation eligibility; do not bypass the permission check |
-| 404 on profile or evidence | Missing staff profile requires administrator provisioning; incomplete borrower signup uses the recovery flow; missing saved assessment/evidence remains unavailable |
+| 404 on profile or evidence | Missing profile uses Complete signup with the intended role and staff invitation if needed; missing saved assessment/evidence remains unavailable |
 | 409 | Lifecycle prerequisite or concurrent operation; refresh the application before another action |
 | 502/503 during AI or settlement | Verify AL-Core connectivity to AL-AI, model/LLM configuration or blockchain service, as applicable |
 | Blockchain UNAVAILABLE/MISMATCH/PENDING | Check the designated chain, contract, saved evidence and backend logs with the AL-Core owner; historical tokens on other instances may not verify. Do not overwrite or re-mint uncertain historical records |
@@ -162,6 +162,6 @@ The six focused suites cover profile validation, audit evidence matching, portfo
 - The standalone AI preview and single-loan stress example use explicitly labelled fictional/local inputs. Do not use them as evidence of live AI inference.
 - Chat uses REST polling and manual refresh, with cursor pagination. Push notifications, read receipts, editing and attachments are not implemented. Ambiguous sends require explicit history review; no automatic resend.
 - Audit packs contain sensitive information; the PDF writer transliterates non-ASCII text, while CSV preserves Unicode and is protected against spreadsheet formula injection. Neither file is independently signed.
-- The web portal does not implement sandbox appraisal payments; these belong to the borrower/mobile and backend workflow.
+- The web portal shows server-verified appraisal payment status and gates new broker assessments until payment is verified. Checkout remains in Android; see [appraisal payment status](docs/APPRAISAL_PAYMENT_STATUS.md).
 
 The Stage 1–3 testing guides are historical prototype records only and are not current login, setup or acceptance instructions.

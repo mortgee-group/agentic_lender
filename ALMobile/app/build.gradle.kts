@@ -24,6 +24,13 @@ require(
         !developmentApiUrl.contains('\\')
 ) { "apiBaseUrl must be an HTTPS base URL ending in /, without credentials/query/fragment" }
 
+// Public test key only, supplied through untracked Gradle properties. Release is disabled.
+val appraisalSandboxPublishableKey = providers.gradleProperty("appraisalSandboxPublishableKey")
+    .orElse("")
+    .get()
+    .takeIf { it.matches(Regex("pk_test_[A-Za-z0-9_]{1,512}")) }
+    .orEmpty()
+
 val developmentKeystore = System.getenv("CI_ANDROID_KEYSTORE")
 
 android {
@@ -68,6 +75,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("String", "API_BASE_URL", "\"$developmentApiUrl\"")
+            buildConfigField("String", "APPRAISAL_SANDBOX_PUBLISHABLE_KEY", "\"$appraisalSandboxPublishableKey\"")
             if (!developmentKeystore.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("ciDevelopment")
             }
@@ -78,6 +86,7 @@ android {
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
             buildConfigField("String", "API_BASE_URL", "\"https://api.example.com/\"")
+            buildConfigField("String", "APPRAISAL_SANDBOX_PUBLISHABLE_KEY", "\"\"")
         }
     }
 
@@ -102,6 +111,9 @@ dependencies {
 
     // Image Loading
     implementation(libs.coil.compose)
+
+    // Appraisal payment (sandbox only)
+    implementation(libs.stripe.android)
 
     // Networking
     implementation(libs.retrofit)

@@ -17,6 +17,7 @@ crashlyticsPlugin = "3.0.3"
 coroutines = "1.11.0"
 adaptiveNavigation = "1.1.0"
 mlkitTextRecognition = "16.0.1"
+stripeAndroid = "23.26.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -54,6 +55,9 @@ kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "ko
 
 # ML Kit On-Device Text Recognition (bundled)
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+
+# Appraisal payment (sandbox only)
+stripe-android = { group = "com.stripe", name = "stripe-android", version.ref = "stripeAndroid" }
 
 # Networking & Serialization
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version = "2.11.0" }

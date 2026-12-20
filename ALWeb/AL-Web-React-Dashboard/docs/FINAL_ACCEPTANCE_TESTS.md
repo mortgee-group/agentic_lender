@@ -27,7 +27,7 @@ npm run build
 npm run dev
 ```
 
-The focused logic suites total 31 tests at the documentation branch base (which includes the registration changes). All 31 passed against the repository source in an isolated Node 24 run on 19 December 2026. They exercise synthetic data; this does not establish a successful production build or live backend, blockchain or Android integration. Rerun on the merged submission commit and record terminal output and exit codes.
+The 31 focused logic tests passed against the earlier documentation branch base in an isolated Node 24 run on 19 December 2026. Staff invitation tests extend this suite; rerun all focused tests on the final revision. They exercise synthetic data; this does not establish a successful production build or live backend, blockchain or Android integration. Rerun on the merged submission commit and record terminal output and exit codes.
 
 | Check | Expected | Actual / result |
 |---|---|---|
@@ -42,12 +42,15 @@ Use at least two fresh fictional applications: one approved/funded/closed and on
 
 | ID | Action / role | Expected result | Actual / evidence |
 |---|---|---|---|
-| A01 | Register new borrower; sign out and in, refresh | Profile has borrower role; no role selector; same UID and workspace | |
-| A02 | Authenticate missing-profile test identity and try normal login | Access refused; explicit borrower recovery available; staff contacts administrator | |
-| A03 | Authenticated developer test: submit broker/underwriter role to POST /users/me with a fresh fictional identity | HTTP 403, no staff profile written; existing valid staff accounts still sign in | |
+| A01 | Register new borrower; sign out and in, refresh | Profile has borrower role; no invitation required; same UID and workspace | |
+| A02 | Authenticate missing-profile test identity and try normal login | Access refused; explicit Complete signup available for all roles; staff require invitation | |
+| A03 | Authenticated developer test: submit broker/underwriter role without a valid invitation to POST /users/me with a fresh fictional identity | HTTP 403, no staff profile written; existing valid staff accounts still sign in | |
+| A03a | Register broker and underwriter with role-specific valid invitations | Correct verified role and UID; existing profiles remain unchanged | |
+| A03b | Use wrong-role/invalid invitation then complete signup with correct invitation | No access or profile until AL-Core accepts the invitation; recovery uses the same UID | |
 | A04 | Sign in as each of borrower, broker and underwriter and open API connection status | Matching UID and role, authorised dashboard; unauthorised routes fail/hidden | |
 | A05 | Borrower submits complete mortgage | APPLIED and saved ID; borrower can reopen their application | |
 | A06 | Assigned broker opens same record; unrelated broker attempts access | Assigned broker can view/assess; unrelated broker cannot | |
+| A06a | Check an unpaid application; complete and verify Android sandbox payment; refresh | Assessment disabled before payment, enabled only after verified PAID; fee and timestamp displayed | |
 | A07 | Run property assessment and reopen collateral dossier | Saved RF valuation and metrics; no rerun on dossier read; legacy missing metrics marked unavailable | |
 | A08 | Underwriter runs AI underwriting, opens AI Audit | AI_DELIBERATED; saved result, memo and agent trail survive refresh | |
 | A09 | Inspect decision before AI review and then approve with confirmations | No approval until genuine AI evidence and explicit review/rate confirmation; UNDERWRITER_APPROVED after success | |

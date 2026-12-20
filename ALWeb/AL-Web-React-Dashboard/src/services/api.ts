@@ -1,6 +1,7 @@
+import {parseAppraisalPayment,type AppraisalPayment,type AppraisalPaymentStatus} from "../utils/appraisalPayment";
 import { getFirebaseAuth } from "../firebase/firebase";
 import type { PortalRole } from "../types/roles";
-import {borrowerProfilePayload} from "../utils/authProfile";
+import {registrationProfilePayload} from "../utils/authProfile";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ||
  "https://agentic-lender-525895646792.europe-west2.run.app").replace(/\/+$/, "");
@@ -50,11 +51,11 @@ export const verifyCoreAuthentication = () => coreRequest<{uid:string}>("/auth/m
 export const getCoreProfile = () => coreRequest<CoreProfile>("/users/me");
 export const getCoreRoleAccess = (role: PortalRole) =>
  coreRequest<{uid:string;role:PortalRole;message:string}>(`/${role}/dashboard`);
-/** Public registration can create borrower profiles only. */
-export const createCoreProfile = (firstName: string, lastName: string, phoneNumber = "") =>
+/** AL-Core validates staff invitations and owns profile creation. */
+export const createCoreProfile = (firstName: string, lastName: string, phoneNumber: string, role: PortalRole, invitationCode = "") =>
  coreRequest<CoreProfile>("/users/me", {
   method: "POST",
-  body: JSON.stringify(borrowerProfilePayload(firstName,lastName,phoneNumber)),
+  body: JSON.stringify(registrationProfilePayload(firstName,lastName,phoneNumber,role,invitationCode)),
  });
 
 /** Current AL-Core GET /applications response; fields may be null until AI analysis. */
@@ -85,6 +86,10 @@ export type CoreApplication = {
  riskTier: "Tier 1" | "Tier 2" | "Tier 3" | "Tier 4" | "Tier 5" | null;
  approvalLikelihood: "High" | "Medium" | "Low" | null;
  lifecycleStatus: "APPLIED" | "AI_DELIBERATED" | "UNDERWRITER_APPROVED" | "FUNDED" | "CLOSED";
+ appraisalPaymentStatus?: AppraisalPaymentStatus;
+ appraisalFeeAmountCents?: number | null;
+ appraisalPaymentId?: string | null;
+ appraisalPaidAt?: string | null;
  underwriterDecision?: "APPROVED" | "REJECTED" | null;
  decidedBy?: string | null;
  decidedAt?: string | null;
@@ -123,6 +128,11 @@ export const createCoreApplication = (data: CoreApplicationCreate) =>
 /** Fetch one application using AL-Core's own record-level permission check. */
 export const getCoreApplication = (applicationId: string) =>
  coreRequest<CoreApplication>(`/applications/${encodeURIComponent(applicationId)}`);
+
+/** Read-only server-owned appraisal status. No payment initiation or checkout secrets in AL-Web. */
+export async function getAppraisalPaymentStatus(applicationId:string):Promise<AppraisalPayment>{
+ return parseAppraisalPayment(await coreRequest<unknown>(`/applications/${encodeURIComponent(applicationId)}/appraisal-payment`),applicationId);
+}
 
 /** Persisted assessment evidence; older valuation records may omit metrics. */
 export type CollateralEvidence = {
