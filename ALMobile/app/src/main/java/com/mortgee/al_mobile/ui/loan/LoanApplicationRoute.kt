@@ -13,6 +13,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import com.mortgee.al_mobile.ui.messaging.MessagingContactsPane
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsUiState
 import com.mortgee.al_mobile.ui.messaging.MessagingContactsViewModel
 import com.mortgee.al_mobile.ui.messaging.StartStatus
+import com.mortgee.al_mobile.ui.valuation.PropertyValuationRoute
 
 internal class ContactsSelection(
     val owner: SessionKey,
@@ -421,6 +424,72 @@ fun LoanApplicationRoute(
     val isBorrower = authenticatedState.role == BackendRole.BORROWER &&
         (sessionOwner == null || liveBorrowerKey == key)
 
+    val canCheckPropertyValue = PropertyValuationHostGate.canAuthorize(
+        expectedOwner = key,
+        authenticatedState = authenticatedState,
+        liveSessionState = liveSessionState,
+        hasLiveSessionOwner = sessionOwner != null,
+    )
+    val valuationGate = remember(key, sessionOwner, canCheckPropertyValue, isLoanFormOpen, openOwner == key) {
+        PropertyValuationHostGate(expectedOwner = key)
+    }
+    DisposableEffect(valuationGate) {
+        onDispose { valuationGate.discard() }
+    }
+    val valuationSession by valuationGate.activeSession.collectAsStateWithLifecycle()
+    val activeValuation = valuationGate.activeIfEligible(
+        authenticatedState = authenticatedState,
+        liveSessionState = liveSessionState,
+        hasLiveSessionOwner = sessionOwner != null,
+        isLoanFormOpen = isLoanFormOpen,
+        isStatusOpen = openOwner == key,
+        current = valuationSession,
+    )
+
+    LaunchedEffect(
+        valuationGate,
+        key,
+        authenticatedState,
+        liveSessionState,
+        sessionOwner,
+        isLoanFormOpen,
+        openOwner,
+    ) {
+        valuationGate.reconcile(
+            authenticatedState = authenticatedState,
+            liveSessionState = liveSessionState,
+            hasLiveSessionOwner = sessionOwner != null,
+            isLoanFormOpen = isLoanFormOpen,
+            isStatusOpen = openOwner == key,
+        )
+    }
+
+    val latestAuthenticatedState by rememberUpdatedState(authenticatedState)
+    val latestSessionOwner by rememberUpdatedState(sessionOwner)
+    val latestViewModel by rememberUpdatedState(viewModel)
+    val latestStatusViewModel by rememberUpdatedState(statusViewModel)
+
+    val onCheckPropertyValue: (() -> Unit)? = remember(valuationGate, key, canCheckPropertyValue) {
+        if (!canCheckPropertyValue) {
+            null
+        } else {
+            {
+                val owner = latestSessionOwner
+                val latestLoanState = latestViewModel.state.value
+                valuationGate.tryOpen(
+                    capturedOwner = key,
+                    authenticatedState = latestAuthenticatedState,
+                    liveSessionState = owner?.sessionState?.value,
+                    hasLiveSessionOwner = owner != null,
+                    isLoanFormOpen = latestLoanState.phase != LoanPhase.CLOSED && latestLoanState.owner == key,
+                    isStatusOpen = latestStatusViewModel.openOwner.value == key,
+                )
+                Unit
+            }
+        }
+    }
+
+
     val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
     val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
     val showDiscardDialogState = rememberSaveable(key) { mutableStateOf(false) }
@@ -579,6 +648,14 @@ fun LoanApplicationRoute(
                     )
                 }
             }
+        } else if (activeValuation != null) {
+            androidx.compose.runtime.key(activeValuation.owner, activeValuation.token) {
+                PropertyValuationRoute(
+                    expectedOwner = activeValuation.owner,
+                    onBack = { valuationGate.close(activeValuation.owner, activeValuation.token) },
+                    modifier = modifier,
+                )
+            }
         } else {
             AuthenticatedLandingScreen(
                 authenticatedState = authenticatedState,
@@ -589,6 +666,7 @@ fun LoanApplicationRoute(
                     viewModel.open(key)
                 },
                 onViewApplicationStatuses = { statusViewModel.open(key) },
+                onCheckPropertyValue = onCheckPropertyValue,
                 modifier = modifier,
             )
         }
