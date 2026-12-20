@@ -19,6 +19,8 @@ import com.mortgee.al_mobile.data.auth.AuthAdapter
 import com.mortgee.al_mobile.data.auth.AuthResult
 import com.mortgee.al_mobile.data.model.BackendRole
 import com.mortgee.al_mobile.data.network.ApplicationStatusDto
+import com.mortgee.al_mobile.data.network.ApiClient
+import com.mortgee.al_mobile.data.network.DefaultPrivateTokenSeam
 import com.mortgee.al_mobile.data.repository.LoanApplicationRepository
 import com.mortgee.al_mobile.data.repository.LoanSubmitResult
 import com.mortgee.al_mobile.data.repository.MortgageNoteStatus
@@ -27,19 +29,24 @@ import com.mortgee.al_mobile.data.repository.TokenizationReadScope
 import com.mortgee.al_mobile.data.session.CompletedSessionStorage
 import com.mortgee.al_mobile.data.session.DefaultSessionOwner
 import com.mortgee.al_mobile.data.session.SessionState
+import com.mortgee.al_mobile.di.NetworkModule
 import com.mortgee.al_mobile.ui.loan.ApplicationStatusViewModel
 import com.mortgee.al_mobile.ui.loan.BorrowerContactsLifecycleViewModel
 import com.mortgee.al_mobile.ui.loan.LoanApplicationRoute
 import com.mortgee.al_mobile.ui.loan.LoanApplicationViewModel
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
 import com.mortgee.al_mobile.ui.messaging.ConversationStartViewModel
+import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
 
 @RunWith(AndroidJUnit4::class)
 class TokenizationNoteStatusRouteTest {
@@ -71,6 +78,9 @@ class TokenizationNoteStatusRouteTest {
         }
         val session = sessionOwner.sessionState.value as SessionState.Authenticated
         val sessions = sessionOwner.sessionState
+        val fixtureClient = OkHttpClient.Builder().addInterceptor { error("No HTTP traffic expected") }.build()
+        val retrofit = Retrofit.Builder().baseUrl("https://fixture.invalid/").client(fixtureClient)
+            .addConverterFactory(MoshiConverterFactory.create(NetworkModule.provideMoshi())).build()
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = when (modelClass) {
@@ -88,6 +98,10 @@ class TokenizationNoteStatusRouteTest {
                 ConversationStartViewModel::class.java -> ConversationStartViewModel { _, _, _ -> error("Unused") } as T
                 BorrowerConversationSelectionViewModel::class.java -> BorrowerConversationSelectionViewModel(
                     sessions, { _, _ -> error("Unused") }) as T
+                ReviewRouteViewModel::class.java -> ReviewRouteViewModel(
+                    ApiClient(retrofit), DefaultPrivateTokenSeam(sessionOwner, auth, "https://fixture.invalid/"),
+                    sessionOwner,
+                ) as T
                 TokenizationNoteRouteViewModel::class.java -> TokenizationNoteRouteViewModel(
                     sessions, { scope, guard ->
                         assertTrue(guard(scope))

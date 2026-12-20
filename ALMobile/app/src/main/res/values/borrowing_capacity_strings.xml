@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="borrowing_capacity_indicative_label">Indicative borrowing capacity</string>
+    <string name="borrowing_capacity_indicative_disclaimer">Project estimate: 3.5 × annual gross income only. Debt, deposit and mortgage term are not considered. This is not lender approval or a guarantee; the final lender decision may differ.</string>
+</resources>
