@@ -1,6 +1,6 @@
+import {parseAppraisalPayment,type AppraisalPayment,type AppraisalPaymentStatus} from "../utils/appraisalPayment";
 import { getFirebaseAuth } from "../firebase/firebase";
 import type { PortalRole } from "../types/roles";
-import {parseAppraisalPayment,type AppraisalPayment,type AppraisalPaymentStatus} from "../utils/appraisalPayment";
 import {borrowerProfilePayload} from "../utils/authProfile";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ||
