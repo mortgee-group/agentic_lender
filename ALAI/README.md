@@ -21,6 +21,49 @@ OPENAI_API_KEY=YOUR_OPENAI_API_KEY\
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY\
 GROQ_API_KEY=YOUR_GROQ_API_KEY
 
+## OpenRouter valuation experiment (synthetic data only)
+
+The default is still Groq. This branch can test a second cloud model without
+changing the existing deterministic Random Forest, /ai/assess, or prediction endpoints.
+Create a private key at https://openrouter.ai/settings/keys and put the following
+in the untracked ALAI/.env file (never commit credentials):
+
+```dotenv
+OPENROUTER_API_KEY=your_private_key
+OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
+VALUATION_LLM_PROVIDER=openrouter
+```
+
+After installing requirements, run from ALAI:
+
+```powershell
+python -m openrouter_valuation
+python -m unittest discover -s tests -p test_openrouter_valuation.py
+```
+
+The first command sends one synthetic collateral prompt and prints the actual
+model, tokens, cost (if reported), and validated valuation JSON. It does not
+need Groq, Ollama or the trained model. The second runs offline mocked tests.
+For a full synthetic underwriting assessment, start ALAI with the .env file
+and POST to /api/v1/ai/underwrite.
+
+```powershell
+uvicorn app.main:app --env-file .env --host 0.0.0.0 --port 8000
+```
+
+ The selected valuation task sends only the numeric RF
+figures, asking price and requested loan (no previous agent context or raw
+borrower details). Other agents and RF verification remain unchanged.
+The server log records the OpenRouter model and usage. Output is capped at
+512 completion tokens (including any reasoning); JSON is validated locally
+because the selected endpoint does not enforce structured output.
+On quota exhaustion (429), missing credentials, invalid output or timeout,
+the experiment fails explicitly rather than hiding an unsuccessful test behind
+Groq fallback. Set VALUATION_LLM_PROVIDER=groq (or remove it) and restart to
+restore the original behavior. Free model availability and quotas can change.
+Use synthetic data only; the NVIDIA free endpoint prohibits personal or
+confidential information. No API key or billing details belong in git.
+
 # How to run
 ## Create venv using python 3.12
 `py -3.12 -m venv .venv`

@@ -20,7 +20,8 @@ def test_crew_runs_end_to_end(crew_inputs):
     assert any(kw in text for kw in ["approve", "decline", "conditional"])
 
 
-def test_verified_valuation_reaches_strategist_without_tools(crew_inputs):
+def test_verified_valuation_reaches_strategist_without_tools(crew_inputs, monkeypatch):
+    monkeypatch.setenv("VALUATION_LLM_PROVIDER", "groq")
     class OfflineLLM(BaseLLM):
         def call(self, *args, **kwargs):
             pytest.fail("Unexpected provider call")
@@ -60,3 +61,39 @@ def test_invalid_rf_stops_before_kickoff(crew_inputs, prediction):
         with pytest.raises(ValueError, match="Invalid RF valuation"):
             run_underwriting(crew, crew_inputs)
     crew.kickoff.assert_not_called()
+
+
+
+def test_openrouter_valuation_isolates_context(crew_inputs, monkeypatch):
+    from ai.crew import IsolatedValuationAgent, OpenRouterValuationLLM
+    from openrouter_valuation import DEFAULT_MODEL
+
+    monkeypatch.setenv("VALUATION_LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_MODEL", DEFAULT_MODEL)
+
+    class OfflineLLM(BaseLLM):
+        def call(self, *args, **kwargs):
+            pytest.fail("Unexpected provider call")
+
+    with (
+        patch("ai.crew.get_cloud_llm_groq", return_value=OfflineLLM(model="offline")),
+        patch("ai.crew.get_local_llm", return_value=OfflineLLM(model="offline")),
+    ):
+        crew = ALCrew().crew()
+    task = crew.tasks[1]
+    assert isinstance(task.agent, IsolatedValuationAgent)
+    assert isinstance(task.agent.llm, OpenRouterValuationLLM)
+    assert task.output_pydantic is ValuationOutput
+    task.description = task.description.format(**crew_inputs, predicted_value=500000,
+                                               overvaluation_pct=4, ltv=88)
+    output = dict(predicted_value=500000, overvaluation_pct=4, ltv=88,
+                  collateral_risk="Medium", notes="Review")
+    with patch("ai.crew.request_valuation", return_value=(output, {})) as request:
+        result = task.agent.execute_task(task, context="PRIVATE BORROWER CONTEXT")
+    assert json.loads(result) == output
+    request.assert_called_once()
+    prompt, model = request.call_args.args
+    assert model == DEFAULT_MODEL
+    assert "PRIVATE BORROWER CONTEXT" not in prompt
+    assert str(crew_inputs["income"]) not in prompt
+    assert "500000" in prompt

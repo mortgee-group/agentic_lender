@@ -1,13 +1,34 @@
 # ai/crew.py
 import math
+import os
+import json
 import re
 
-from crewai import Agent, Crew, Process, Task
+from crewai import Agent, BaseLLM, Crew, Process, Task
 from crewai.project import CrewBase, agent, crew, task
 
 from ai.llms import get_cloud_llm_groq, get_local_llm
 from ai.tools import ValuationLookupTool
 from ai.models import UnderwritingDecision, AffordabilityOutput, ValuationOutput, MarketResearchOutput
+
+from openrouter_valuation import configured_model, request_valuation, VALUATION_PROMPT
+
+
+class OpenRouterValuationLLM(BaseLLM):
+    """CrewAI adapter for the bounded synthetic-data valuation experiment."""
+
+    def call(self, messages, *args, **kwargs):
+        if not isinstance(messages, str):
+            raise ValueError("OpenRouter valuation requires an isolated collateral prompt")
+        output, _ = request_valuation(messages, self.model)
+        return json.dumps(output)
+
+
+class IsolatedValuationAgent(Agent):
+    def execute_task(self, task, context=None, tools=None):
+        # Never pass accumulated context (e.g. affordability or borrower data).
+        # The task template contains only already calculated numeric figures.
+        return self.llm.call(task.description)
 
 
 @CrewBase
@@ -28,6 +49,14 @@ class ALCrew:
 
     @agent
     def valuation_agent(self) -> Agent:
+        if os.getenv("VALUATION_LLM_PROVIDER", "groq").strip().lower() == "openrouter":
+            return IsolatedValuationAgent(
+                config=self.agents_config["valuation_agent"],
+                llm=OpenRouterValuationLLM(model=configured_model(), temperature=0.1),
+                allow_delegation=False,
+                max_iter=1,
+                verbose=False,
+            )
         return Agent(
             config=self.agents_config["valuation_agent"],
             #llm=get_cloud_llm_gemini(),
@@ -73,9 +102,13 @@ class ALCrew:
 
     @task
     def valuation_task(self) -> Task:
+        agent = self.valuation_agent()
+        config = dict(self.tasks_config["valuation_task"])
+        if isinstance(agent, IsolatedValuationAgent):
+            config["description"] = VALUATION_PROMPT
         return Task(
-            config=self.tasks_config["valuation_task"],
-            agent=self.valuation_agent(),
+            config=config,
+            agent=agent,
             output_pydantic=ValuationOutput,
             expected_output=(
                 "A valuation report containing predicted_value, "
