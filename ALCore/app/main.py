@@ -23,6 +23,8 @@ from app.tokenization import (
 )
 from app.routers.messaging import router as messaging_router
 from app.routers.feedback import router as feedback_router
+from app.routers.payments import router as payments_router
+from app.payments import require_paid_appraisal
 from app.applications import (
     create_application,
     get_application,
@@ -75,6 +77,7 @@ app.add_middleware(
 # Register application-related messaging endpoints.
 app.include_router(messaging_router)
 app.include_router(feedback_router)
+app.include_router(payments_router)
 
 
 @app.get("/health")
@@ -399,6 +402,8 @@ async def assess_mortgage_application(
                 "for this application"
             ),
         )
+
+    require_paid_appraisal(application)
 
     # Send only the required mortgage information to AL-AI.
     assessment_data = application.model_dump(

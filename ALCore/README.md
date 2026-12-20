@@ -185,7 +185,10 @@ The generated Swagger documentation is the authoritative reference for request b
 | POST | `/applications` | Borrower | Submit mortgage application |
 | GET | `/applications` | All three roles | List accessible applications |
 | GET | `/applications/{id}` | All three roles | Retrieve accessible application |
-| POST | `/applications/{id}/assess` | Assigned broker, underwriter | AI assessment and valuation persistence |
+| POST | `/applications/{id}/appraisal-payment` | Owning borrower | Create or resume sandbox payment |
+| POST | `/applications/{id}/appraisal-payment/verify` | Owning borrower | Verify payment with Stripe |
+| GET | `/applications/{id}/appraisal-payment` | All three roles | Retrieve authorised payment status |
+| POST | `/applications/{id}/assess` | Assigned broker, underwriter | AI assessment and valuation persistence after confirmed fee |
 | GET | `/applications/{id}/collateral-assessment` | Assigned broker, underwriter | Retrieve saved collateral evidence |
 | POST | `/applications/{id}/underwrite` | Underwriter | Run and persist AI underwriting |
 | GET | `/applications/{id}/ai-decision` | Underwriter | Retrieve saved AI decision |
@@ -286,7 +289,7 @@ CLOSED
 - Invalid or repeated lifecycle transitions are rejected rather than silently modifying historical records.
 - Funding and closure do not transfer real money.
 
-The agreed Stripe sandbox appraisal fee must be paid before AI assessment. Payment integration and enforcement of this prerequisite are outstanding and are not represented as implemented in the workflow above.
+The Stripe sandbox appraisal fee must be verified as paid before any new property assessment. Payment status is separate from application lifecycle status and does not fund the mortgage. AL-Mobile initiates checkout and requests verification after payment. Configure Stripe test credentials and the fee using the [Appraisal payment API](docs/APPRAISAL_PAYMENT_API.md). Live sandbox and frontend integration remain to be verified.
 
 See [Application lifecycle](docs/APPLICATION_LIFECYCLE.md).
 
@@ -427,10 +430,10 @@ Run blockchain contract tests separately from `ALCore/blockchain`:
 npx hardhat test
 ```
 
-The automated backend suite covers authentication, role permissions, application ownership, AI integration and persistence, tokenization, audit verification, lifecycle transitions, messaging, feedback and CORS. Mocked tests should be supplemented by live synthetic integration checks:
+The automated backend suite covers authentication, role permissions, application ownership, AI integration and persistence, tokenization, audit verification, lifecycle transitions, messaging, feedback CORS and appraisal payments. Mocked tests should be supplemented by live synthetic integration checks:
 
 - Register/sign in and confirm role-based permissions.
-- Complete an application from assessment through simulated closure.
+- Pay the sandbox appraisal fee and verify that unpaid applications cannot be assessed. Complete an application from assessment through simulated closure.
 - Confirm tokenization and audit verification on the intended chain.
 - Restart the persistent node and confirm the same transaction remains verifiable.
 - Exchange messages between AL-Mobile and AL-Web.
@@ -461,3 +464,4 @@ The Dockerfile is located at `ALCore/Dockerfile`. The existing deployment uses G
 - [Staff account provisioning](docs/STAFF_ACCOUNT_PROVISIONING.md)
 - [Staff invitations](docs/STAFF_INVITATIONS.md)
 - [Messaging API](docs/MESSAGING_API.md)
+- [Appraisal payment API](docs/APPRAISAL_PAYMENT_API.md)

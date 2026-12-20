@@ -6,6 +6,7 @@ persistence and lifecycle validation logic is exercised.
 """
 
 from copy import deepcopy
+from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -108,6 +109,10 @@ def firestore_environment(monkeypatch):
 
     application_state = {
         "lifecycleStatus": "APPLIED",
+        "appraisalPaymentStatus": "PAID",
+        "appraisalFeeAmountCents": 5000,
+        "appraisalPaymentId": "pi_test_assessment",
+        "appraisalPaidAt": datetime.now(timezone.utc),
     }
 
     snapshot.to_dict.side_effect = (
@@ -526,3 +531,22 @@ def test_valuation_cannot_be_saved_after_ai_decision(
         env["transaction"].set.call_args.args[0]
         == env["decision_ref"]
     )
+
+
+@pytest.mark.parametrize("payment_status", ["UNPAID", "PENDING", "FAILED", None])
+def test_valuation_rechecks_appraisal_payment(
+    firestore_environment, property_data, assessment_data, payment_status
+):
+    env = firestore_environment
+    if payment_status is None:
+        env["application_state"].pop("appraisalPaymentStatus")
+    else:
+        env["application_state"]["appraisalPaymentStatus"] = payment_status
+
+    with pytest.raises(HTTPException) as error:
+        save_valuation(APPLICATION_ID, property_data, assessment_data)
+
+    assert error.value.status_code == 409
+    assert error.value.detail == "Appraisal fee payment is required before assessment"
+    env["transaction"].set.assert_not_called()
+    env["transaction"].update.assert_not_called()

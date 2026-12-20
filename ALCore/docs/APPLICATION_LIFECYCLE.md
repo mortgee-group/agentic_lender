@@ -33,5 +33,6 @@ principal commitment where available. Legacy completed tokenization records
 without a commitment are accepted. Funding does not perform a fresh blockchain
 verification; use the existing audit verification endpoint for that purpose.
 Neither operation changes the loan token, committed lending evidence or audit hash.
-No real money is transferred and no repayment is processed. Appraisal fee
-integration is separate.
+No real money is transferred and no repayment is processed. The separate
+Stripe sandbox appraisal fee is verified before new assessments while the
+application remains APPLIED. See [Appraisal payment API](APPRAISAL_PAYMENT_API.md).

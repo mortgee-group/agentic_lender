@@ -84,6 +84,27 @@ class ApplicationStatus(str, Enum):
     FUNDED = "FUNDED"
     CLOSED = "CLOSED"
 
+class AppraisalPaymentStatus(str, Enum):
+    UNPAID = "UNPAID"
+    PENDING = "PENDING"
+    PAID = "PAID"
+    FAILED = "FAILED"
+
+
+class AppraisalPaymentResponse(BaseModel):
+    applicationId: str
+    appraisalPaymentStatus: AppraisalPaymentStatus
+    appraisalFeeAmountCents: int = Field(ge=50)
+    currency: Literal["eur"] = "eur"
+    appraisalPaymentId: str | None = None
+    appraisalPaidAt: datetime | None = None
+
+
+class AppraisalCheckoutResponse(AppraisalPaymentResponse):
+    clientSecret: str | None = None
+    publishableKey: str | None = None
+
+
 class UnderwriterDecision(str, Enum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -351,6 +372,12 @@ class LoanApplication(LoanApplicationCreate):
     underwriterDecision: UnderwriterDecision | None = None
     decidedBy: str | None = None
     decidedAt: datetime | None = None
+
+    # Server-owned appraisal payment fields. Legacy applications default to unpaid.
+    appraisalPaymentStatus: AppraisalPaymentStatus = AppraisalPaymentStatus.UNPAID
+    appraisalFeeAmountCents: int | None = None
+    appraisalPaymentId: str | None = None
+    appraisalPaidAt: datetime | None = None
 
     # Simulated funding and post-funding closure. Optional for older records.
     fundedAmount: float | None = Field(default=None, gt=0, allow_inf_nan=False)
