@@ -12,9 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.mortgee.al_mobile.R
 import com.mortgee.al_mobile.data.model.LoanField
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 
@@ -39,6 +41,8 @@ fun LoanFinanceFields(
             keyboard = KeyboardType.Decimal,
             onEdit = onEdit,
         )
+
+        IndicativeBorrowingCapacityPanel(annualGrossIncome = draft[LoanField.INCOME])
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -78,7 +82,8 @@ fun LoanFinanceFields(
         if (draft.hasDebt == true) {
             LoanTextInput(
                 f = LoanField.DEBT,
-                label = "Existing debt liabilities (€)",
+                label = stringResource(R.string.loan_debt_annual_repayments_label),
+                helperText = stringResource(R.string.loan_debt_annual_repayments_help),
                 draft = draft,
                 errors = errors,
                 enabled = enabled,
@@ -128,6 +133,7 @@ internal fun LoanTextInput(
     enabled: Boolean,
     keyboard: KeyboardType,
     onEdit: (LoanField, String) -> Unit,
+    helperText: String? = null,
 ) {
     val fieldError = errors[f]
     OutlinedTextField(
@@ -136,12 +142,18 @@ internal fun LoanTextInput(
         label = { Text(label) },
         singleLine = true,
         isError = fieldError != null,
-        supportingText = fieldError?.let { errorMessage ->
+        supportingText = if (helperText == null) {
+            fieldError?.let { errorMessage ->
+                { Text(text = errorMessage, color = MaterialTheme.colorScheme.error) }
+            }
+        } else {
             {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Column {
+                    Text(text = helperText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fieldError?.let { errorMessage ->
+                        Text(text = errorMessage, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         },
         enabled = enabled,

@@ -43,6 +43,7 @@ class SupportLandingTest {
     private var profile by mutableStateOf<SessionState.Authenticated?>(borrower)
     private var mounted by mutableStateOf(true)
     private var calls = 0
+    private var reviewCalls = 0
     private val reply = CompletableDeferred<SupportSubmitResult>()
 
     private fun show() {
@@ -65,6 +66,7 @@ class SupportLandingTest {
                         onSignOut = null,
                         onStartLoanApplication = { error("Unexpected loan") },
                         onViewApplicationStatuses = { error("Unexpected status") },
+                        onRateService = { reviewCalls++ },
                     )
                 } else if (mounted) {
                     AuthenticatedLandingScreen(onOpenSupport = { error("Unexpected support") })
@@ -96,11 +98,28 @@ class SupportLandingTest {
     }
 
     @Test
+    fun reviewCallbackSurvivesSupportLandingWrapper() {
+        show()
+        text(R.string.review_title).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(1, reviewCalls) }
+
+        open()
+        text(R.string.review_title).assertDoesNotExist()
+        back()
+        text(R.string.review_title).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(2, reviewCalls)
+            assertEquals(0, calls)
+        }
+    }
+
+    @Test
     fun noEntryForStaffMissingOrForeignSessions() {
         show()
         for (role in listOf(BackendRole.BROKER, BackendRole.UNDERWRITER)) {
             compose.runOnIdle { profile = borrower.copy(role = role) }
             text(R.string.support_title).assertDoesNotExist()
+            text(R.string.review_title).assertDoesNotExist()
         }
         compose.runOnIdle { profile = null }
         text(R.string.support_title).assertDoesNotExist()
@@ -113,6 +132,7 @@ class SupportLandingTest {
                 sessions.value = other
             }
             text(R.string.support_title).assertDoesNotExist()
+            text(R.string.review_title).assertDoesNotExist()
         }
     }
 

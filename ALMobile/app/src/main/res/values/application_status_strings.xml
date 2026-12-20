@@ -30,4 +30,9 @@
     <string name="application_status_ltv">Loan-to-value (LTV): %1$s</string>
     <string name="application_status_dti">Debt-to-income (DTI): %1$s</string>
     <string name="application_status_not_available">Not available yet</string>
+    <string name="application_status_likelihood">Indicative approval likelihood: %1$s</string>
+    <string name="application_status_likelihood_high">High</string>
+    <string name="application_status_likelihood_medium">Medium</string>
+    <string name="application_status_likelihood_low">Low</string>
+    <string name="application_status_likelihood_not_applicable">Not applicable after final decision</string>
 </resources>

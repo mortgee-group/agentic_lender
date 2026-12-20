@@ -57,6 +57,7 @@ fun AuthenticatedLandingScreen(
     onSignOut: (() -> Unit)? = null,
     onStartLoanApplication: (() -> Unit)? = null,
     onViewApplicationStatuses: (() -> Unit)? = null,
+    onRateService: (() -> Unit)? = null,
     onOpenSupport: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -132,6 +133,11 @@ fun AuthenticatedLandingScreen(
                         if (borrower && onViewApplicationStatuses != null) {
                             Button(onClick = onViewApplicationStatuses, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.application_status_view))
+                            }
+                        }
+                        if (borrower && onRateService != null) {
+                            Button(onClick = onRateService, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.review_title))
                             }
                         }
                         if (borrower && onOpenSupport != null) {

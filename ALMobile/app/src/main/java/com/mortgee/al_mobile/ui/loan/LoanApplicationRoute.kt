@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +34,8 @@ import com.mortgee.al_mobile.data.session.SessionOwner
 import com.mortgee.al_mobile.data.model.LoanField
 import com.mortgee.al_mobile.data.session.SessionState
 import com.mortgee.al_mobile.ui.landing.AuthenticatedLandingScreen
+import com.mortgee.al_mobile.ui.reviews.ReviewRoute
+import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
 import com.mortgee.al_mobile.ui.messaging.AuthorizedConversationSelection
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionState
 import com.mortgee.al_mobile.ui.messaging.BorrowerConversationSelectionViewModel
@@ -386,6 +389,7 @@ internal fun BorrowerLandingContent(
     onStartLoanApplication: () -> Unit,
     onViewApplicationStatuses: () -> Unit,
     modifier: Modifier = Modifier,
+    onRateService: (() -> Unit)? = null,
 ) {
     val key = authenticatedState.key
     val supportOwner = support?.openOwner?.collectAsStateWithLifecycle()?.value
@@ -407,6 +411,9 @@ internal fun BorrowerLandingContent(
             onSignOut = onSignOut,
             onStartLoanApplication = onStartLoanApplication,
             onViewApplicationStatuses = onViewApplicationStatuses,
+            onRateService = onRateService?.takeIf {
+                liveBorrowerKey == key && authenticatedState.activeBorrowerKey() == key
+            },
             onOpenSupport = available?.let { vm -> { vm.open(key) } },
             modifier = modifier,
         )
@@ -459,6 +466,16 @@ fun LoanApplicationRoute(
     val isLoanFormOpen = state.phase != LoanPhase.CLOSED && state.owner == key
     val isBorrower = authenticatedState.role == BackendRole.BORROWER &&
         (sessionOwner == null || liveBorrowerKey == key)
+
+    // Keep this lifecycle-scoped instance above the conditional review destination.
+    // The feature is unavailable without an authoritative live session owner.
+    val reviewViewModel: ReviewRouteViewModel? = if (sessionOwner != null && isBorrower) {
+        hiltViewModel()
+    } else null
+    var reviewOpenOwner by remember(key, isBorrower) { mutableStateOf<SessionKey?>(null) }
+    LaunchedEffect(key, isBorrower, isLoanFormOpen, openOwner) {
+        if (!isBorrower || isLoanFormOpen || openOwner == key) reviewOpenOwner = null
+    }
 
     val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
     val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
@@ -618,6 +635,13 @@ fun LoanApplicationRoute(
                     )
                 }
             }
+        } else if (reviewOpenOwner == key && reviewViewModel != null && isBorrower) {
+            ReviewRoute(
+                expectedOwner = key,
+                viewModel = reviewViewModel,
+                onBack = { reviewOpenOwner = null },
+                modifier = modifier,
+            )
         } else {
             BorrowerLandingContent(
                 authenticatedState = authenticatedState,
@@ -630,6 +654,15 @@ fun LoanApplicationRoute(
                     viewModel.open(key)
                 },
                 onViewApplicationStatuses = { statusViewModel.open(key) },
+                onRateService = if (reviewViewModel != null && isBorrower) {
+                    {
+                        val liveLoan = viewModel.state.value
+                        val liveFormOpen = liveLoan.owner == key && liveLoan.phase != LoanPhase.CLOSED
+                        if (sessionOwner?.sessionState?.value?.activeBorrowerKey() == key &&
+                            !liveFormOpen && statusViewModel.openOwner.value != key
+                        ) reviewOpenOwner = key
+                    }
+                } else null,
                 modifier = modifier,
             )
         }
