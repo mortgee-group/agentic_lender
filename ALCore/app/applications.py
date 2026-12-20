@@ -7,6 +7,7 @@ from google.cloud import firestore
 from google.cloud.firestore_v1 import FieldFilter
 from app.firebase import db
 from app.collateral import assessment_metrics, collateral_projection
+from app.payments import require_paid_appraisal
 from app.models import (
     LoanApplication,
     LoanApplicationCreate,
@@ -281,6 +282,8 @@ def save_valuation(
                     "for this application"
                 ),
             )
+
+        require_paid_appraisal(application)
 
         # Save the valuation without modifying historical documents.
         transaction.set(

@@ -50,6 +50,7 @@ Use at least two fresh fictional applications: one approved/funded/closed and on
 | A04 | Sign in as each of borrower, broker and underwriter and open API connection status | Matching UID and role, authorised dashboard; unauthorised routes fail/hidden | |
 | A05 | Borrower submits complete mortgage | APPLIED and saved ID; borrower can reopen their application | |
 | A06 | Assigned broker opens same record; unrelated broker attempts access | Assigned broker can view/assess; unrelated broker cannot | |
+| A06a | Check an unpaid application; complete and verify Android sandbox payment; refresh | Assessment disabled before payment, enabled only after verified PAID; fee and timestamp displayed | |
 | A07 | Run property assessment and reopen collateral dossier | Saved RF valuation and metrics; no rerun on dossier read; legacy missing metrics marked unavailable | |
 | A08 | Underwriter runs AI underwriting, opens AI Audit | AI_DELIBERATED; saved result, memo and agent trail survive refresh | |
 | A09 | Inspect decision before AI review and then approve with confirmations | No approval until genuine AI evidence and explicit review/rate confirmation; UNDERWRITER_APPROVED after success | |

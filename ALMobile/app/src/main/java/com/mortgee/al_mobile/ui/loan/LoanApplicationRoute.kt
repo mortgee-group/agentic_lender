@@ -51,6 +51,9 @@ import com.mortgee.al_mobile.ui.support.SupportBack
 import com.mortgee.al_mobile.ui.support.SupportRoute
 import com.mortgee.al_mobile.ui.support.SupportViewModel
 import com.mortgee.al_mobile.ui.valuation.PropertyValuationRoute
+import com.mortgee.al_mobile.ui.payment.AppraisalPaymentRoute
+import com.mortgee.al_mobile.ui.payment.AppraisalPaymentRouteViewModel
+import com.mortgee.al_mobile.ui.payment.eligibleAppraisalScope
 
 internal class ContactsSelection(
     val owner: SessionKey,
@@ -429,6 +432,10 @@ fun LoanApplicationRoute(
         (onConversationAuthorized != null || localThreadEnabled)
     val contactsLifecycleViewModel: BorrowerContactsLifecycleViewModel = hiltViewModel()
     val statusViewModel: ApplicationStatusViewModel = hiltViewModel()
+    val paymentViewModel: AppraisalPaymentRouteViewModel? = if (sessionOwner != null) {
+        hiltViewModel()
+    } else null
+    val paymentSelection = paymentViewModel?.selection?.current?.collectAsStateWithLifecycle()?.value
     val startViewModel: ConversationStartViewModel? = if (messagingBridgeEnabled) {
         hiltViewModel()
     } else {
@@ -546,6 +553,18 @@ fun LoanApplicationRoute(
         )
     }
 
+    val paymentHostAvailable = isBorrower && !isLoanFormOpen &&
+        contactsLifecycleViewModel.gate.activeFor(key, isBorrower, openOwner) == null
+    val activePayment = paymentSelection?.takeIf { selection ->
+        eligibleAppraisalScope(key, liveSessionState, openOwner, statuses,
+            selection.scope.applicationId, paymentHostAvailable) == selection.scope
+    }
+    LaunchedEffect(paymentSelection, activePayment, paymentViewModel) {
+        if (paymentSelection != null && activePayment == null) {
+            paymentViewModel?.closeSelection(paymentSelection)
+        }
+    }
+
     val activePayslipFlow = if (isBorrower) payslipCameraFlow else null
     val isEditingOwnDraft = isBorrower && state.owner == key && state.phase == LoanPhase.EDITING
     val showDiscardDialogState = rememberSaveable(key) { mutableStateOf(false) }
@@ -630,6 +649,23 @@ fun LoanApplicationRoute(
                     selectionViewModel = selectionViewModel,
                     modifier = modifier,
                 )
+            } else if (activePayment != null && paymentViewModel != null) {
+                AppraisalPaymentRoute(
+                    expected = activePayment.scope,
+                    viewModel = paymentViewModel,
+                    onBack = { paymentViewModel.closeSelection(activePayment) },
+                    modifier = modifier,
+                    isSelectionCurrent = {
+                        val currentLoan = viewModel.state.value
+                        val currentOpen = statusViewModel.openOwner.value
+                        val hostAvailable = (currentLoan.phase == LoanPhase.CLOSED || currentLoan.owner != key) &&
+                            contactsGate.activeFor(key, true, currentOpen) == null
+                        paymentViewModel.selection.isCurrent(activePayment) &&
+                            eligibleAppraisalScope(key, sessionOwner?.sessionState?.value, currentOpen,
+                                statusViewModel.state.value, activePayment.scope.applicationId, hostAvailable) ==
+                            activePayment.scope
+                    },
+                )
             } else {
                 BackHandler(enabled = activeSelection == null, onBack = close)
                 ApplicationStatusScreen(
@@ -659,6 +695,18 @@ fun LoanApplicationRoute(
                     } else {
                         null
                     },
+                    onOpenAppraisalPayment = if (paymentHostAvailable && paymentViewModel != null && sessionOwner != null) {
+                        { applicationId ->
+                            val currentLoan = viewModel.state.value
+                            val currentOpen = statusViewModel.openOwner.value
+                            val live = sessionOwner.sessionState.value
+                            val hostAvailable = authenticatedState.role == BackendRole.BORROWER &&
+                                (currentLoan.phase == LoanPhase.CLOSED || currentLoan.owner != key) &&
+                                contactsGate.activeFor(key, true, currentOpen) == null
+                            eligibleAppraisalScope(key, live, currentOpen, statusViewModel.state.value,
+                                applicationId, hostAvailable)?.let(paymentViewModel.selection::open)
+                        }
+                    } else null,
                 )
 
                 if (activeSelection != null) {

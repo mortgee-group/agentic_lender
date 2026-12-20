@@ -35,6 +35,7 @@ import com.mortgee.al_mobile.ui.reviews.ReviewDraft
 import com.mortgee.al_mobile.ui.reviews.ReviewRouteViewModel
 import com.mortgee.al_mobile.ui.theme.ALMobileTheme
 import com.mortgee.al_mobile.ui.support.SupportViewModel
+import com.mortgee.al_mobile.ui.payment.AppraisalPaymentRouteViewModel
 import com.mortgee.al_mobile.ui.valuation.PropertyValuationViewModel
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -107,6 +108,10 @@ class ReviewLandingRouteTest {
                         NetworkModule.provideMoshi(),
                     ),
                 ) as T
+                AppraisalPaymentRouteViewModel::class.java -> AppraisalPaymentRouteViewModel(
+                    sessions, { _, _, _ -> error("No appraisal payment request expected") },
+                    approvedSandboxKey = null,
+                ) as T
                 SupportViewModel::class.java -> SupportViewModel(sessions) { _, _ ->
                     error("No support submission expected")
                 } as T
@@ -123,6 +128,7 @@ class ReviewLandingRouteTest {
         val review = provider[ReviewRouteViewModel::class.java]
         provider[PropertyValuationViewModel::class.java]
         val support = provider[SupportViewModel::class.java]
+        provider[AppraisalPaymentRouteViewModel::class.java]
         val storeOwner = object : ViewModelStoreOwner { override val viewModelStore = store }
 
         try {

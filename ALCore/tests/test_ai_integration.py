@@ -1,4 +1,5 @@
 from unittest.mock import AsyncMock, Mock
+from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 import httpx
 from app.main import app
@@ -46,6 +47,10 @@ def test_assess_application_success(monkeypatch):
         borrowerId = "borrower-123"
         brokerId = "broker-123"
         lifecycleStatus = ApplicationStatus.APPLIED
+        appraisalPaymentStatus = "PAID"
+        appraisalFeeAmountCents = 5000
+        appraisalPaymentId = "pi_test_assessment"
+        appraisalPaidAt = datetime.now(timezone.utc)
 
         def model_dump(self, **kwargs):
             return {
@@ -121,6 +126,10 @@ def test_assess_returns_503_when_ai_unavailable(monkeypatch):
     mock_application = Mock()
     mock_application.brokerId = "broker-123"
     mock_application.lifecycleStatus = ApplicationStatus.APPLIED
+    mock_application.appraisalPaymentStatus = "PAID"
+    mock_application.appraisalFeeAmountCents = 5000
+    mock_application.appraisalPaymentId = "pi_test_assessment"
+    mock_application.appraisalPaidAt = datetime.now(timezone.utc)
     mock_application.model_dump.return_value = {
         "property": {"county": "Kildare"},
     }
@@ -168,6 +177,10 @@ def test_assess_returns_502_when_ai_returns_error(monkeypatch):
     mock_application = Mock()
     mock_application.brokerId = "broker-123"
     mock_application.lifecycleStatus = ApplicationStatus.APPLIED
+    mock_application.appraisalPaymentStatus = "PAID"
+    mock_application.appraisalFeeAmountCents = 5000
+    mock_application.appraisalPaymentId = "pi_test_assessment"
+    mock_application.appraisalPaidAt = datetime.now(timezone.utc)
     mock_application.model_dump.return_value = {
         "property": {"county": "Kildare"},
     }
@@ -315,6 +328,10 @@ def test_assessment_rejects_late_valuation_persistence(
     mock_application.brokerId = "broker-123"
 
     mock_application.lifecycleStatus = ApplicationStatus.APPLIED
+    mock_application.appraisalPaymentStatus = "PAID"
+    mock_application.appraisalFeeAmountCents = 5000
+    mock_application.appraisalPaymentId = "pi_test_assessment"
+    mock_application.appraisalPaidAt = datetime.now(timezone.utc)
 
     mock_application.model_dump.return_value = {
         "property": {

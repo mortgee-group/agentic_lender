@@ -20,6 +20,7 @@ data class ApplicationStatusDto(
     @Json(name = "estimatedLTV") val estimatedLtv: Double? = null,
     @Json(name = "DTI") val dti: Double? = null,
     @Json(name = "approvalLikelihood") private val rawApprovalLikelihood: Any? = null,
+    val borrowerId: String? = null,
 ) {
     val approvalLikelihood: ApprovalLikelihood?
         get() = when (rawApprovalLikelihood as? String) {
