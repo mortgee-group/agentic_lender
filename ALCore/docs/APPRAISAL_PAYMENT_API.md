@@ -17,6 +17,12 @@ Keep secrets outside Git. Use the same sandbox/account for the lifetime of a
 pending payment. No new Python dependency is needed: the Stripe REST API is
 called through the existing httpx dependency. No real funds or applicant data.
 
+Core pins PaymentIntent creation and retrieval to `Stripe-Version: 2026-12-16.endive`.
+Creation sends only `allowed_payment_method_types[]=card` under the
+[Endive contract](https://docs.stripe.com/changelog/endive/2026-09-30/removes-the-payment-method-types-parameter-from-payment-intents-and-setup-intents).
+For sandbox verification after an idempotently replayed rejection, use a fresh
+synthetic APPLIED application. Leave existing reservations and keys intact.
+
 ## Endpoints
 
 All calls require `Authorization: Bearer <Firebase ID token>`. The POST

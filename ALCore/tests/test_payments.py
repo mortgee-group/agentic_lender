@@ -292,6 +292,22 @@ def test_stripe_client_uses_fixed_url_and_idempotency(monkeypatch):
     assert method == "POST"
     assert url == "https://api.stripe.com/v1/payment_intents"
     args = client.request.call_args.kwargs
-    assert args["headers"]["Idempotency-Key"] == "appraisal-reservation"
-    assert args["data"]["currency"] == "eur"
-    assert args["data"]["amount"] == 5000
+    assert args["headers"] == {
+        "Stripe-Version": "2026-12-16.endive",
+        "Idempotency-Key": "appraisal-reservation",
+    }
+    assert args["data"] == {
+        "amount": 5000,
+        "currency": "eur",
+        "allowed_payment_method_types[]": "card",
+        "capture_method": "automatic",
+        "metadata[application_id]": APP_ID,
+        "metadata[appraisal_reservation]": "reservation",
+    }
+
+    client.request.reset_mock()
+    stripe_client.retrieve_intent("pi_test")
+    client.request.assert_called_once_with(
+        "GET", "https://api.stripe.com/v1/payment_intents/pi_test",
+        data=None, headers={"Stripe-Version": "2026-12-16.endive"},
+    )
