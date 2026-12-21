@@ -30,7 +30,9 @@ def is_intent_id(value) -> bool:
 
 
 def _request(method, url, *, data=None, idempotency_key=None):
-    headers = {"Idempotency-Key": idempotency_key} if idempotency_key else {}
+    headers = {"Stripe-Version": "2026-12-16.endive"}
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
     try:
         with httpx.Client(
             auth=(stripe_secret_key(), ""),
@@ -63,7 +65,7 @@ def create_intent(amount: int, reservation_id: str, application_id: str) -> dict
         data={
             "amount": amount,
             "currency": "eur",
-            "payment_method_types[]": "card",
+            "allowed_payment_method_types[]": "card",
             "capture_method": "automatic",
             "metadata[application_id]": application_id,
             "metadata[appraisal_reservation]": reservation_id,
