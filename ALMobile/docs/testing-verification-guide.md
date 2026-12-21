@@ -39,3 +39,26 @@ Build and verify assemble debug:
 2. Verify Property Catalogue screen loads property items with compact cards displaying location and attribute badges.
 3. Tap on a property item to verify navigation to the full Property Detail screen.
 4. Verify feature-flagged Test / Feature playground screen via top app bar action (when `NavigationConfig.ENABLE_TEST_FEATURE` is `true`).
+
+## Appraisal sandbox on Android staging
+
+In repository Settings → Secrets and variables → Actions → Variables, set
+`APPRAISAL_SANDBOX_PUBLISHABLE_KEY` to the approved Stripe **test publishable**
+key for the same sandbox account as staging Core. This value is public in the
+debug APK. Never enter a secret, restricted or live key. Confirm with the Core
+owner that initiation returns the identical `STRIPE_PUBLISHABLE_KEY` as
+`publishableKey`. [Core permits omission](../../ALCore/docs/APPRAISAL_PAYMENT_API.md),
+but Android requires an exact match before opening PaymentSheet. Core controls
+the fee, including whether the sandbox amount is €50.
+
+Only the main staging build step supplies the Gradle property through its
+environment. PR and non-main checks omit it. Missing or malformed values leave
+checkout disabled without blocking the build. Release always uses an empty
+value. Changing the variable requires a new staging build and installation.
+
+From ALMobile with normal development prerequisites, run
+`./gradlew :app:testDebugUnitTest --tests '*Appraisal*' :app:generateDebugBuildConfig :app:generateReleaseBuildConfig`.
+With the property unset, verify both generated fields are empty. In an approved
+configured build, compare the debug field privately for equality and verify
+release stays empty. Report only pass/fail. Check existing mismatch and
+unconfigured tests before any separately authorized sandbox exercise.
